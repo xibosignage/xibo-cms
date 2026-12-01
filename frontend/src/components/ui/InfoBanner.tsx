@@ -31,6 +31,8 @@ interface InfoBannerProps {
   children: React.ReactNode;
   className?: string;
   hideInfoIcon?: boolean;
+  /** null when a wrapper is already the live region. */
+  role?: 'status' | 'alert' | null;
 }
 
 const STYLE_VARIANTS: Record<UIStatus, string> = {
@@ -48,6 +50,7 @@ export default function InfoBanner({
   children,
   className,
   hideInfoIcon = false,
+  role = type === 'danger' ? 'alert' : 'status',
 }: InfoBannerProps) {
   return (
     <div
@@ -56,7 +59,7 @@ export default function InfoBanner({
         STYLE_VARIANTS[type],
         className,
       )}
-      role={type === 'danger' ? 'alert' : 'status'}
+      role={role ?? undefined}
     >
       {!hideInfoIcon && <Info size={18} className="shrink-0 mt-0.5" />}
       <div className="flex-1">{children}</div>
