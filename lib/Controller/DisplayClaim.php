@@ -38,6 +38,7 @@ use Xibo\Factory\DisplayGroupFactory;
 use Xibo\Factory\FolderFactory;
 use Xibo\Factory\NotificationFactory;
 use Xibo\Factory\UserGroupFactory;
+use Xibo\Helper\CanonicalUrl;
 use Xibo\Helper\DisplayClaimGroup;
 use Xibo\Helper\HttpsDetect;
 use Xibo\Service\ConfigServiceInterface;
@@ -115,7 +116,7 @@ class DisplayClaim extends Base
      */
     public function connectDetails(Request $request, Response $response): Response|ResponseInterface
     {
-        $cmsAddress = (new HttpsDetect($this->config))->getBaseUrl($request);
+        $cmsAddress = CanonicalUrl::get($this->config) ?? (new HttpsDetect($this->config))->getBaseUrl($request);
 
         $this->getState()->hydrate([
             'data' => [

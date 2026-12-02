@@ -51,6 +51,7 @@ use Xibo\Factory\RequiredFileFactory;
 use Xibo\Factory\TagFactory;
 use Xibo\Factory\UserGroupFactory;
 use Xibo\Helper\ByteFormatter;
+use Xibo\Helper\CanonicalUrl;
 use Xibo\Helper\DateFormatHelper;
 use Xibo\Helper\Environment;
 use Xibo\Helper\Guzzle\SafeClient;
@@ -1852,7 +1853,7 @@ class Display extends Base
         // Pass config so WHITELIST_HOSTS (if set) defeats Host-header injection
         // into the cmsAddress posted to the external auth service.
         $cmsAddress = (new HttpsDetect($this->getConfig()))->getBaseUrl($request);
-        $displayCmsAddress = $cmsAddress;
+        $displayCmsAddress = CanonicalUrl::get($this->getConfig()) ?? $cmsAddress;
 
         $cmsKey = $this->getConfig()->getSetting('SERVER_KEY');
 

@@ -34,6 +34,7 @@ use Xibo\Factory\LayoutFactory;
 use Xibo\Factory\TransitionFactory;
 use Xibo\Factory\UserFactory;
 use Xibo\Factory\UserGroupFactory;
+use Xibo\Helper\CanonicalUrl;
 use Xibo\Helper\DateFormatHelper;
 use Xibo\Service\LibraryStorageServiceInterface;
 use Xibo\Support\Exception\AccessDeniedException;
@@ -80,6 +81,10 @@ class Settings extends Base
         }
 
         $settings = $this->getConfig()->getAllSettingsWithMeta();
+        if (isset($settings[CanonicalUrl::SETTING]) && $this->isCanonicalUrlLocked()) {
+            $settings[CanonicalUrl::SETTING]['userSee'] = 0;
+            $settings[CanonicalUrl::SETTING]['userChange'] = 0;
+        }
 
         $timeZones = [];
         foreach (DateFormatHelper::timezoneList() as $key => $value) {
@@ -673,6 +678,19 @@ class Settings extends Base
                 $sanitizedParams->getInt('DISPLAY_DEFAULT_FOLDER', ['default' => 1]),
                 1
             );
+        }
+
+        if ($this->getConfig()->isSettingEditable(CanonicalUrl::SETTING) && !$this->isCanonicalUrlLocked()) {
+            $canonicalUrl = trim($sanitizedParams->getString(CanonicalUrl::SETTING) ?? '');
+            if ($canonicalUrl !== '') {
+                $canonicalUrl = CanonicalUrl::normalise($canonicalUrl) ?? throw new InvalidArgumentException(
+                    __('Please enter a full address starting with http:// or https://'),
+                    CanonicalUrl::SETTING
+                );
+            }
+
+            $this->handleChangedSettings(CanonicalUrl::SETTING, $canonicalUrl, $changedSettings);
+            $this->getConfig()->changeSetting(CanonicalUrl::SETTING, $canonicalUrl);
         }
 
         if ($this->getConfig()->isSettingEditable('HELP_BASE')) {
@@ -1360,6 +1378,16 @@ class Settings extends Base
         }
 
         return $response->withStatus(200)->withJson(['message' => __('Settings Updated')]);
+    }
+
+    /**
+     * Whether the CMS Address for Displays is decided elsewhere, so it is hidden and can't be changed here.
+     */
+    private function isCanonicalUrlLocked(): bool
+    {
+        $isLocked = false;
+
+        return $isLocked;
     }
 
     private function handleChangedSettings(string $setting, mixed $newValue, array &$changedSettings): void

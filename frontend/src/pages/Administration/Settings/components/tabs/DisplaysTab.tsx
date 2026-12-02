@@ -104,6 +104,19 @@ export default function DisplaysTab({
   return (
     <div className="flex flex-col gap-3">
       <SettingsSection title={t('Setup')}>
+        {isVisible('CANONICAL_URL') && (
+          <TextInput
+            name="CANONICAL_URL"
+            label={t('CMS Address for Displays')}
+            helpText={t(
+              'The address your Displays can reach this CMS on. Leave empty to use the address each request comes in on.',
+            )}
+            placeholder="https://cms.example.com"
+            value={formValues.CANONICAL_URL ?? ''}
+            onChange={(v) => updateField('CANONICAL_URL', v)}
+            disabled={!isEditable('CANONICAL_URL')}
+          />
+        )}
         {isVisible('DEFAULT_LAYOUT') && (
           <SelectDropdown
             label={t('Default Layout')}

@@ -58,6 +58,7 @@ use Xibo\Factory\UserFactory;
 use Xibo\Factory\UserGroupFactory;
 use Xibo\Factory\WidgetFactory;
 use Xibo\Helper\ByteFormatter;
+use Xibo\Helper\CanonicalUrl;
 use Xibo\Helper\DateFormatHelper;
 use Xibo\Helper\DisplayClaimGroup;
 use Xibo\Helper\IpTrust;
@@ -356,7 +357,7 @@ class Soap
     protected function getPlayerFileLink(): PlayerFileLink
     {
         if ($this->playerFileLink === null) {
-            $linkBaseUrl = null;
+            $linkBaseUrl = CanonicalUrl::get($this->configService);
 
             $this->playerFileLink = new PlayerFileLink(
                 $this->configService,
