@@ -65,10 +65,10 @@ describe('About content - white-label branding', () => {
     expect(screen.queryByRole('heading', { name: 'Commercial' })).not.toBeInTheDocument();
   });
 
-  test('the Licence, Source Code, Third Party Licenses and Weather sections are still shown', async () => {
+  test('the Licence, Source Code, Third Party Licences and Weather sections are still shown', async () => {
     await renderAboutContent(WHITE_LABEL_ABOUT_CONFIG);
 
-    for (const name of ['Licence', 'Source Code', 'Third Party Licenses', 'Weather']) {
+    for (const name of ['Licence', 'Source Code', 'Third Party Licences', 'Weather']) {
       expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     }
   });

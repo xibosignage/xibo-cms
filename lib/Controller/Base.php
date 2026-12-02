@@ -60,8 +60,7 @@ use Xibo\Support\Exception\InvalidArgumentException;
     description: "Xibo CMS API.\n       Using HTTP formData requests.\n       All PUT requests require Content-Type:application/x-www-form-urlencoded header.", // phpcs:ignore
     title: 'Xibo API',
     termsOfService: 'https://xibosignage.com/legal',
-    contact: new OA\Contact(email: 'info@xibo.org.uk'),
-    license: new OA\License(name: 'AGPLv3 or later', url: 'https://www.gnu.org/licenses/')
+    contact: new OA\Contact(email: 'info@xibo.org.uk')
 )]
 #[OA\Server(url: '/api')]
 #[OA\SecurityScheme(

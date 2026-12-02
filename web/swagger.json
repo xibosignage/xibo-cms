@@ -7,10 +7,6 @@
         "contact": {
             "email": "info@xibo.org.uk"
         },
-        "license": {
-            "name": "AGPLv3 or later",
-            "url": "https://www.gnu.org/licenses/"
-        },
         "version": "4.5"
     },
     "servers": [

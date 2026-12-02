@@ -97,10 +97,10 @@ describe('About content - default Xibo branding', () => {
     expect(screen.queryByText(/SHA:/)).not.toBeInTheDocument();
   });
 
-  test('shows the Licence, Source Code, Third Party Licenses, Fonts and Weather sections', async () => {
+  test('shows the Licence, Source Code, Third Party Licences, Fonts and Weather sections', async () => {
     await renderAboutContent();
 
-    for (const name of ['Licence', 'Source Code', 'Third Party Licenses', 'Fonts', 'Weather']) {
+    for (const name of ['Licence', 'Source Code', 'Third Party Licences', 'Fonts', 'Weather']) {
       expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     }
   });
@@ -113,12 +113,12 @@ describe('About content - default Xibo branding', () => {
     expect(link).toHaveAttribute('target', '_blank');
   });
 
-  test('shows the Feedback and Commercial sections with their links', async () => {
+  test('shows the Feedback section with its links and no Commercial section', async () => {
     await renderAboutContent();
 
     expect(screen.getByRole('heading', { name: 'Feedback' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Commercial' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'privacy policy' })).toHaveAttribute(
+    expect(screen.queryByRole('heading', { name: 'Commercial' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'privacy notice' })).toHaveAttribute(
       'href',
       'https://xibosignage.com/privacy',
     );
@@ -126,9 +126,14 @@ describe('About content - default Xibo branding', () => {
       'href',
       'https://xibosignage.com/dpa',
     );
-    expect(screen.getByRole('link', { name: 'Xibo Signage Ltd' })).toHaveAttribute(
+  });
+
+  test('the Licence section links to the Pro edition', async () => {
+    await renderAboutContent();
+
+    expect(screen.getByRole('link', { name: 'https://xibosignage.com/xibo-pro' })).toHaveAttribute(
       'href',
-      'https://xibosignage.com',
+      'https://xibosignage.com/xibo-pro',
     );
   });
 
