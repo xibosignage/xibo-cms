@@ -104,6 +104,7 @@ interface AboutVersionProps {
   revision: string;
 }
 
+// Bug: the SHA badge shows even when revision is empty (xibosignage/xibo#4074).
 export function AboutVersion({ version, revision }: AboutVersionProps) {
   if (!version) {
     return null;
@@ -119,6 +120,7 @@ export function AboutVersion({ version, revision }: AboutVersionProps) {
   );
 }
 
+// Bug: font links open in the CMS tab, not a new tab (xibosignage/xibo#4075).
 export function AboutFontList() {
   return (
     <ul className="list-disc pl-5 space-y-1">
@@ -134,6 +136,7 @@ export function AboutFontList() {
   );
 }
 
+// Bug: the OFL and CC-0 links open in the CMS tab, not a new tab (xibosignage/xibo#4075).
 export function AboutFonts() {
   return (
     <>
@@ -154,6 +157,7 @@ export function AboutFonts() {
   );
 }
 
+// Bug: the weather links open in the CMS tab, not a new tab (xibosignage/xibo#4075).
 export function AboutWeather() {
   return (
     <section>

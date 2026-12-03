@@ -58,6 +58,7 @@ export function AboutModalContent() {
   const aboutText = config?.aboutText ?? '';
   const isXibo = appName === 'Xibo';
 
+  // Bug: the spinner has no role or name, so screen readers don't announce it (xibosignage/xibo#4073).
   if (isLoading) {
     return (
       <div className="flex justify-center items-center py-12">
@@ -107,6 +108,7 @@ export function AboutModalContent() {
             </a>
             .
           </p>
+          {/* Bug: the EULA link opens in the CMS tab, not a new tab (xibosignage/xibo#4075). */}
           <p>
             Further guidance is available{' '}
             <a href="https://xibosignage.com/eula" className={linkClass}>

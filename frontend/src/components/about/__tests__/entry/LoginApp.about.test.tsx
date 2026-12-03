@@ -25,25 +25,19 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi, beforeEach, describe, test, expect } from 'vitest';
 
+import {
+  buildLoginConfig,
+  LICENCE_REMOVED_LOGIN_CONFIG,
+  NO_SOURCE_URL_LOGIN_CONFIG,
+} from '../fixtures/loginConfig';
+
 import { LoginApp } from '@/login/LoginApp';
-import type { LoginConfig } from '@/login/types';
 import { testQueryClient } from '@/setupTests';
 
 // LoginApp captures this object at import, so tests change its flags instead of replacing it.
-const loginConfig = vi.hoisted(() => {
-  const config: LoginConfig = {
-    priorRoute: '',
-    logoUrl: '',
-    logoDarkUrl: '',
-    passwordReminderEnabled: false,
-    authCASEnabled: false,
-    version: '4.4.0',
-    appName: 'Xibo',
-    supportUrl: '',
-    sourceUrl: 'https://github.com/xibosignage/xibo-cms',
-    removeLicenceFromLogin: false,
-    i18n: { aboutLabel: 'About', closeLabel: 'Close', sourceLabel: 'Source' },
-  };
+const loginConfig = await vi.hoisted(async () => {
+  const { buildLoginConfig } = await import('../fixtures/loginConfig');
+  const config = buildLoginConfig();
   window.__LOGIN_CONFIG__ = config;
   return config;
 });
@@ -61,21 +55,21 @@ describe('Login page - About', () => {
   beforeEach(() => {
     testQueryClient.clear();
     vi.clearAllMocks();
-    loginConfig.removeLicenceFromLogin = false;
+    Object.assign(loginConfig, buildLoginConfig());
   });
 
   test('the About link in the footer opens the About window', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     render(<LoginApp />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'About' }));
 
-    expect(screen.getByRole('dialog', { name: 'About' })).toBeInTheDocument();
+    screen.getByRole('dialog', { name: 'About' });
   });
 
   test('Close shuts the login About window', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     render(<LoginApp />);
     await user.click(screen.getByRole('button', { name: 'About' }));
 
@@ -85,11 +79,30 @@ describe('Login page - About', () => {
   });
 
   test('the About link is hidden when the licence is removed from the login page', () => {
-    loginConfig.removeLicenceFromLogin = true;
+    Object.assign(loginConfig, LICENCE_REMOVED_LOGIN_CONFIG);
     render(<LoginApp />);
 
     expect(screen.queryByRole('button', { name: 'About' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Source' })).not.toBeInTheDocument();
-    expect(screen.getByText('4.4.0')).toBeInTheDocument();
+    screen.getByText('4.4.0');
+  });
+
+  test('the Source link is hidden when no source address is set', () => {
+    Object.assign(loginConfig, NO_SOURCE_URL_LOGIN_CONFIG);
+    render(<LoginApp />);
+
+    // By text: an <a href=""> has no link role, so a role query would miss it.
+    expect(screen.queryByText('Source')).not.toBeInTheDocument();
+    screen.getByRole('button', { name: 'About' });
+    screen.getByText('4.4.0');
+  });
+
+  test('the Source link points at the source address when one is set', () => {
+    render(<LoginApp />);
+
+    expect(screen.getByRole('link', { name: 'Source' })).toHaveAttribute(
+      'href',
+      'https://github.com/xibosignage/xibo-cms',
+    );
   });
 });
