@@ -41,6 +41,7 @@ import {
   setBandwidthLimitMultiple,
   setDefaultLayout,
   toggleDisplayAuthorised,
+  toggleDisplaysAuthorised,
   triggerWebhook,
   wakeOnLan,
 } from '@/services/displaysApi';
@@ -295,12 +296,14 @@ export function useDisplaysActions({
       notify.success(t('{{count}} display(s) updated successfully.', { count: items.length }));
     }, t('Failed to set bandwidth limit.'));
 
+  // One request for the whole selection, so the CMS can count every display being authorised against the
+  // licences still free and refuse the batch with how many can still be authorised.
   const confirmBulkAuthorise = (items: Display[]) =>
-    runBulkAction(
-      items.map((d) => () => toggleDisplayAuthorised(d.displayId)),
-      t('Failed to toggle authorisation for one or more displays.'),
-      t('{{count}} display(s) updated successfully.', { count: items.length }),
-    );
+    runAction(async () => {
+      await toggleDisplaysAuthorised(items.map((d) => d.displayId));
+      setRowSelection({});
+      notify.success(t('{{count}} display(s) updated successfully.', { count: items.length }));
+    }, t('Failed to toggle authorisation for one or more displays.'));
 
   const confirmBulkCheckLicence = (items: Display[]) =>
     runBulkAction(

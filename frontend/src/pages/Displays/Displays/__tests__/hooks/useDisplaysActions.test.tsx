@@ -31,7 +31,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useDisplaysActions } from '../../hooks/useDisplaysActions';
 import { buildDisplay } from '../fixtures/display';
 
-import { mockNotifyError, mockNotifyInfo, mockNotifyWarning } from '@/testUtils/notifyMock';
+import { toggleDisplayAuthorised, toggleDisplaysAuthorised } from '@/services/displaysApi';
+import {
+  mockNotifyError,
+  mockNotifyInfo,
+  mockNotifySuccess,
+  mockNotifyWarning,
+} from '@/testUtils/notifyMock';
 import { trackSequentialCalls } from '@/testUtils/sequentialMock';
 
 vi.mock('@/services/displaysApi', () => ({
@@ -46,6 +52,7 @@ vi.mock('@/services/displaysApi', () => ({
   setBandwidthLimitMultiple: vi.fn(),
   setDefaultLayout: vi.fn(),
   toggleDisplayAuthorised: vi.fn(),
+  toggleDisplaysAuthorised: vi.fn(),
   triggerWebhook: vi.fn(),
   wakeOnLan: vi.fn(),
 }));
@@ -165,5 +172,67 @@ describe('useDisplaysActions - handleConfirmMove', () => {
     expect(mockSelectFolder).toHaveBeenCalledTimes(3);
     expect(tracker.maxInFlight).toBe(1);
     expect(tracker.callOrder).toEqual([1, 2, 3]);
+  });
+});
+
+// Bulk authorise sends the whole selection in one request, so the CMS counts it against the free licences (#2235).
+describe('useDisplaysActions - confirmBulkAuthorise', () => {
+  const mockT = ((str: string) => str) as unknown as TFunction;
+  const mockHandleRefresh = vi.fn();
+  const mockCloseModal = vi.fn();
+  const mockSetRowSelection = vi.fn();
+
+  const renderActions = () =>
+    renderHook(
+      () =>
+        useDisplaysActions({
+          t: mockT,
+          handleRefresh: mockHandleRefresh,
+          closeModal: mockCloseModal,
+          setRowSelection: mockSetRowSelection,
+          showThumbnailColumn: false,
+          revealThumbnailColumns: vi.fn(),
+        }),
+      { wrapper: ({ children }) => <MemoryRouter>{children}</MemoryRouter> },
+    );
+
+  const items = [buildDisplay({ displayId: 1 }), buildDisplay({ displayId: 2 })];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('toggles every selected display in one request', async () => {
+    vi.mocked(toggleDisplaysAuthorised).mockResolvedValue(undefined);
+    const { result } = renderActions();
+
+    await act(async () => {
+      await result.current.confirmBulkAuthorise(items);
+    });
+
+    expect(toggleDisplaysAuthorised).toHaveBeenCalledTimes(1);
+    expect(toggleDisplaysAuthorised).toHaveBeenCalledWith([1, 2]);
+    expect(toggleDisplayAuthorised).not.toHaveBeenCalled();
+    expect(mockNotifySuccess).toHaveBeenCalled();
+    expect(mockSetRowSelection).toHaveBeenCalledWith({});
+    expect(mockCloseModal).toHaveBeenCalled();
+  });
+
+  it('shows the CMS message when the selection does not fit the free licences', async () => {
+    const message =
+      'Only 1 more Displays can be authorised (9 of 10 licences in use). 2 were selected.';
+    vi.mocked(toggleDisplaysAuthorised).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 422, data: { message } },
+    });
+    const { result } = renderActions();
+
+    await act(async () => {
+      await result.current.confirmBulkAuthorise(items);
+    });
+
+    expect(result.current.actionError).toBe(message);
+    expect(mockNotifySuccess).not.toHaveBeenCalled();
+    expect(mockCloseModal).not.toHaveBeenCalled();
   });
 });

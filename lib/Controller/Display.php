@@ -35,6 +35,7 @@ use Slim\Http\Response as Response;
 use Slim\Http\ServerRequest as Request;
 use Stash\Interfaces\PoolInterface;
 use Xibo\Event\DisplayGroupLoadEvent;
+use Xibo\Event\DisplayLimitEvent;
 use Xibo\Event\DisplayListDecorateEvent;
 use Xibo\Event\FolderTouchEvent;
 use Xibo\Factory\DayPartFactory;
@@ -1665,6 +1666,127 @@ class Display extends Base
         ]);
 
         return $this->render($request, $response);
+    }
+
+    #[OA\Put(
+        path: '/display/authorise',
+        operationId: 'displayToggleAuthoriseMultiple',
+        description: 'Toggle authorised for several Displays at once. Every Display to be authorised has to fit in the'
+            . ' display licences still available, or none of them are changed.',
+        summary: 'Toggle authorised for several Displays',
+        tags: ['display']
+    )]
+    #[OA\RequestBody(
+        required: true,
+        content: new OA\MediaType(
+            mediaType: 'application/x-www-form-urlencoded',
+            schema: new OA\Schema(
+                required: ['ids'],
+                properties: [
+                    new OA\Property(
+                        property: 'ids',
+                        description: 'The Display IDs',
+                        type: 'array',
+                        items: new OA\Items(type: 'integer')
+                    )
+                ]
+            )
+        )
+    )]
+    #[OA\Response(response: 200, description: 'successful operation')]
+    /**
+     * Toggle Authorise on several Displays, counting the whole batch against the display limit first.
+     * @throws AccessDeniedException
+     * @throws GeneralException
+     * @throws NotFoundException
+     * @throws \Xibo\Support\Exception\ControllerNotImplemented
+     */
+    public function toggleAuthoriseMultiple(Request $request, Response $response): Response|ResponseInterface
+    {
+        $ids = array_values(array_unique(
+            $this->getSanitizer($request->getParams())->getIntArray('ids', ['default' => []])
+        ));
+
+        if (count($ids) === 0) {
+            throw new InvalidArgumentException(__('Please select one or more Displays.'), 'ids');
+        }
+
+        $displays = [];
+        foreach ($ids as $id) {
+            $display = $this->displayFactory->getById($id);
+
+            if (!$this->getUser()->checkEditable($display)) {
+                throw new AccessDeniedException(
+                    sprintf(__('You do not have permission to edit %s'), $display->display)
+                );
+            }
+
+            $displays[] = $display;
+        }
+
+        $authorising = count(array_filter($displays, fn ($display) => $display->licensed != 1));
+        $this->checkDisplaysCanBeAuthorised($authorising);
+
+        // Each save still checks for a free slot, so displays authorised elsewhere in the meantime are refused, and
+        // any refusal stops the request so none of the batch is changed.
+        foreach ($displays as $display) {
+            $display->licensed = ($display->licensed == 1) ? 0 : 1;
+            $display->save(['validate' => false]);
+        }
+
+        $this->getState()->hydrate([
+            'message' => sprintf(
+                __('%1$d Displays authorised and %2$d un-authorised.'),
+                $authorising,
+                count($displays) - $authorising
+            ),
+            'data' => array_map(fn ($display) => $display->displayId, $displays),
+        ]);
+
+        return $this->render($request, $response);
+    }
+
+    /**
+     * Throws when there are not enough display licences left to authorise this many more displays, saying how many
+     * can still be authorised.
+     * @throws InvalidArgumentException
+     */
+    private function checkDisplaysCanBeAuthorised(int $authorising): void
+    {
+        if ($authorising === 0) {
+            return;
+        }
+
+        $event = new DisplayLimitEvent();
+        $this->getDispatcher()->dispatch($event, DisplayLimitEvent::$NAME);
+
+        $limit = $event->getLimit();
+        if ($limit === null) {
+            return;
+        }
+
+        $used = $event->getUsed() ?? $this->displayFactory->countLicensed();
+        $available = max(0, $limit - $used);
+
+        if ($authorising <= $available) {
+            return;
+        }
+
+        if ($available === 0) {
+            throw new InvalidArgumentException(sprintf(
+                __('Every display licence is in use (%1$d of %2$d). No more Displays can be authorised.'),
+                $used,
+                $limit
+            ), 'ids');
+        }
+
+        throw new InvalidArgumentException(sprintf(
+            __('Only %1$d more Displays can be authorised (%2$d of %3$d licences in use). %4$d were selected.'),
+            $available,
+            $used,
+            $limit,
+            $authorising
+        ), 'ids');
     }
 
     #[OA\Put(

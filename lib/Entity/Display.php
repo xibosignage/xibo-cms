@@ -1052,8 +1052,7 @@ class Display implements \JsonSerializable, XmrTargetInterface
     }
 
     /**
-     * Whether a licence slot is free for this display, when this save authorises it. A display whose slot the
-     * licensing server decides is not checked here.
+     * Whether a licence slot is free for this display, when this save authorises it.
      * @return boolean
      */
     public function isDisplaySlotAvailable(): bool
@@ -1068,7 +1067,7 @@ class Display implements \JsonSerializable, XmrTargetInterface
         $event = new DisplayLimitEvent($this);
         $this->getDispatcher()->dispatch($event, DisplayLimitEvent::$NAME);
 
-        if ($event->getLimit() === null || $event->isDecidedElsewhere()) {
+        if ($event->getLimit() === null) {
             return true;
         }
 
@@ -1086,7 +1085,7 @@ class Display implements \JsonSerializable, XmrTargetInterface
         $this->getDispatcher()->dispatch($event, DisplayLimitEvent::$NAME);
 
         $maxDisplays = $event->getLimit();
-        if ($maxDisplays === null || $event->isDecidedElsewhere()) {
+        if ($maxDisplays === null) {
             return true;
         }
 

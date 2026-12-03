@@ -139,18 +139,6 @@ class DisplaySlotTest extends TestCase
         $this->authorising()->save(['validate' => false]);
     }
 
-    public function testDisplayDecidedElsewhereIsNotChecked(): void
-    {
-        $this->limit(10, used: 10);
-        $this->dispatcher->addListener(DisplayLimitEvent::$NAME, function (DisplayLimitEvent $event) {
-            $this->assertNotNull($event->getDisplay());
-            $event->setDecidedElsewhere(true);
-        });
-        $this->store->expects($this->never())->method('lockUntilCommit');
-
-        $this->assertTrue($this->authorising()->isDisplaySlotAvailable());
-    }
-
     public function testDisplayNotBeingAuthorisedIsNotChecked(): void
     {
         $this->limit(0, used: 10);

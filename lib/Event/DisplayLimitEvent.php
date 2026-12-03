@@ -44,9 +44,6 @@ class DisplayLimitEvent extends Event
     /** Licence slots in use, or null when every authorised display takes one. */
     private ?int $used = null;
 
-    /** Whether something other than the CMS (the licensing server) decides if the display gets a slot. */
-    private bool $isDecidedElsewhere = false;
-
     /**
      * @param Display|null $display the display being authorised, when there is one
      */
@@ -98,19 +95,5 @@ class DisplayLimitEvent extends Event
     public function setUsed(?int $used): void
     {
         $this->used = $used;
-    }
-
-    /**
-     * Whether something other than the CMS decides if the display being authorised gets a slot, so the CMS does
-     * not check the limit for it.
-     */
-    public function isDecidedElsewhere(): bool
-    {
-        return $this->isDecidedElsewhere;
-    }
-
-    public function setDecidedElsewhere(bool $isDecidedElsewhere): void
-    {
-        $this->isDecidedElsewhere = $isDecidedElsewhere;
     }
 }

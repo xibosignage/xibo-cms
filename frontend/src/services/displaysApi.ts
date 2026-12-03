@@ -271,6 +271,21 @@ export async function toggleDisplayAuthorised(displayId: number | string): Promi
   return response.data;
 }
 
+/**
+ * Toggles authorised for several displays in one request. The CMS counts every display being authorised against
+ * the licences still free, and changes none of them when they don't all fit.
+ */
+export async function toggleDisplaysAuthorised(displayIds: (number | string)[]): Promise<void> {
+  const params = new URLSearchParams();
+  displayIds.forEach((id) => params.append('ids[]', String(id)));
+  await http.put('/display/authorise', params.toString(), {
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+  });
+}
+
 export interface DisplayMapFeature {
   type: 'Feature';
   geometry: { type: 'Point'; coordinates: [number, number] };

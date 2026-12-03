@@ -343,6 +343,8 @@ $app->group('', function (RouteCollectorProxy $group) {
 $app->group('', function (RouteCollectorProxy $group) {
     $group->put('/display/authorise/{id:[0-9]+}', ['\Xibo\Controller\Display','toggleAuthorise'])
         ->setName('display.authorise');
+    $group->put('/display/authorise', ['\Xibo\Controller\Display','toggleAuthoriseMultiple'])
+        ->setName('display.authorise.multiple');
     $group->post('/display/addViaCode', ['\Xibo\Controller\Display','addViaCode'])->setName('display.addViaCode');
 })->addMiddleware(new \Xibo\Middleware\FeatureAuth($app->getContainer(), ['displays.add']));
 
