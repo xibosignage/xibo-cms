@@ -52,13 +52,20 @@ RewriteRule ^pwa/ - [R=404,L]
 
 # pwa/sw.js: the browser checks it for a newer player once a minute and after
 # every widget it loads, with a conditional request that should be answered 304
-# while the player is unchanged. mod_deflate adds -gzip to the ETag, so
-# If-None-Match never matches and every check got the whole file (~98 KB); with
-# no ETag, Last-Modified is matched instead. no-cache keeps proxies from serving
-# a stored copy, so a new player is still found on the next check.
+# while the player is unchanged, and 200 as soon as it is any different, newer
+# or older (a CMS rolled back to an earlier image has older file dates).
+# - The ETag is a digest of the file's content, so only a content change counts.
+# - mod_deflate adds -gzip to the ETag it sends, so it is taken off the
+#   browser's If-None-Match again before Apache compares them.
+# - If-Modified-Since is dropped, so a file date never decides: a browser that
+#   only has the date (stored before this change) gets the file once, with an
+#   ETag, and 304s after that.
+# - no-cache keeps proxies from serving a stored copy.
 <If "%{REQUEST_URI} =~ m#/pwa/sw\.js$#">
-    FileETag None
+    FileETag Digest
     <IfModule mod_headers.c>
+        RequestHeader edit* If-None-Match "-gzip\"" "\""
+        RequestHeader unset If-Modified-Since
         Header set Cache-Control "no-cache"
     </IfModule>
 </If>
