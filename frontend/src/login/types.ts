@@ -38,6 +38,8 @@ export interface LoginConfig {
   notFound?: boolean;
   priorRoute: string;
   loginError?: string;
+  // Set when a password reset link still needs the two-factor code.
+  tfaRequired?: boolean;
   logoUrl: string;
   logoDarkUrl: string;
   passwordReminderEnabled: boolean;

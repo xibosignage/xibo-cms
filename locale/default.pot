@@ -26426,7 +26426,7 @@ msgid "This feature has been disabled by your administrator"
 msgstr ""
 
 #: lib/Controller/Login.php:342 lib/Controller/Login.php:449
-msgid "A reminder email will been sent to this user if they exist"
+msgid "A reminder email will be sent to this user if they exist"
 msgstr ""
 
 #: lib/Controller/Login.php:360 lib/Controller/Login.php:775

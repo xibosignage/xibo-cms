@@ -44,7 +44,7 @@ function navigateTo(url: string) {
 }
 
 export function LoginApp() {
-  const [view, setView] = useState<LoginView>('login');
+  const [view, setView] = useState<LoginView>(config.tfaRequired ? 'tfa' : 'login');
   const [tfaMode, setTfaMode] = useState<'code' | 'recovery'>('code');
   const [priorRoute, setPriorRoute] = useState(config.priorRoute);
   const [showAbout, setShowAbout] = useState(false);

@@ -76,6 +76,7 @@ class Login extends Base
         // Check to see if the user has provided a special token
         $nonce = $sanitizedRequestBody->getString('nonce');
         $loginError = '';
+        $tfaRequired = false;
 
         if ($nonce != '') {
             // We have a nonce provided, so validate that in preference to showing the form.
@@ -102,41 +103,56 @@ class Login extends Base
                     // A reserved user never signs in here.
                     $this->userFactory->assertNotReserved((int)$user->userId);
 
-                    // Log in this user
-                    $user->touch(true);
+                    // Checked again here, as the user or the setting may have changed since the link was sent.
+                    if (!$this->isPasswordReminderEnabled() || !$this->canUsePasswordReminder($user)) {
+                        throw new NotFoundException(__('Password reminder not allowed'));
+                    }
 
-                    $this->getLog()->info($user->userName . ' user logged in via token.');
+                    if ($user->twoFactorTypeId != 0) {
+                        // The link replaces the password, not the second factor.
+                        if ($user->twoFactorTypeId === 1) {
+                            $this->sendTwoFactorEmail($user, $request);
+                        }
+                        $_SESSION['tfaUsername'] = $user->userName;
+                        $_SESSION['tfaPasswordReset'] = $user->userName;
+                        $tfaRequired = true;
+                    } else {
+                        // Log in this user
+                        $user->touch(true);
 
-                    // Set the userId on the log object
-                    $this->getLog()->setUserId($user->userId);
-                    $this->getLog()->setIpAddress($request->getAttribute('ip_address'));
+                        $this->getLog()->info($user->userName . ' user logged in via token.');
 
-                    // Expire all sessions
-                    $session = $this->session;
+                        // Set the userId on the log object
+                        $this->getLog()->setUserId($user->userId);
+                        $this->getLog()->setIpAddress($request->getAttribute('ip_address'));
 
-                    // this is a security measure in case the user is logged in somewhere else.
-                    // (not this one though, otherwise we will deadlock
-                    $session->expireAllSessionsForUser($user->userId);
+                        // Expire all sessions
+                        $session = $this->session;
 
-                    // Switch Session ID's
-                    $session->setIsExpired(0);
-                    $session->regenerateSessionId();
-                    $session->setUser($user->userId);
-                    $this->getLog()->setSessionHistoryId($session->get('sessionHistoryId'));
+                        // this is a security measure in case the user is logged in somewhere else.
+                        // (not this one though, otherwise we will deadlock
+                        $session->expireAllSessionsForUser($user->userId);
 
-                    // Audit Log
-                    $this->getLog()->audit('User', $user->userId, 'Login Granted via token', [
-                        'UserAgent' => $request->getHeader('User-Agent')
-                    ]);
+                        // Switch Session ID's
+                        $session->setIsExpired(0);
+                        $session->regenerateSessionId();
+                        $session->setUser($user->userId);
+                        $this->getLog()->setSessionHistoryId($session->get('sessionHistoryId'));
 
-                    // Commit the new session to the DB before the redirect, so
-                    // the immediate /user/me the React app fires on load can't
-                    // race the session write. See Session::persist().
-                    $this->session->persist();
+                        // Audit Log
+                        $this->getLog()->audit('User', $user->userId, 'Login Granted via token', [
+                            'UserAgent' => $request->getHeader('User-Agent')
+                        ]);
 
-                    return $response->withRedirect($this->urlFor($request, 'home'));
-                } catch (NotFoundException $notFoundException) {
-                    $this->getLog()->error('Valid nonce for non-existing user');
+                        // Commit the new session to the DB before the redirect, so
+                        // the immediate /user/me the React app fires on load can't
+                        // race the session write. See Session::persist().
+                        $this->session->persist();
+
+                        return $response->withRedirect($this->urlFor($request, 'home'));
+                    }
+                } catch (GeneralException $e) {
+                    $this->getLog()->error('Password reset link refused: ' . $e->getMessage());
                     $loginError = __('This link has expired.');
                 }
             }
@@ -152,6 +168,7 @@ class Login extends Base
         $loginConfig = [
             'priorRoute' => $priorRoute,
             'loginError'              => $loginError,
+            'tfaRequired'             => $tfaRequired,
             'logoUrl'                 => $logoUrl,
             'logoDarkUrl'             => $this->brandService->getAssetUrl(BrandServiceInterface::SLOT_LOGO_DARK),
             'passwordReminderEnabled' => $passwordReminderEnabled,
@@ -305,6 +322,7 @@ class Login extends Base
                 // check if 2FA is enabled
                 if ($user->twoFactorTypeId != 0) {
                     $_SESSION['tfaUsername'] = $user->userName;
+                    unset($_SESSION['tfaPasswordReset']);
 
                     if ($user->twoFactorTypeId === 1) {
                         $this->sendTwoFactorEmail($user, $request);
@@ -460,7 +478,7 @@ class Login extends Base
             usleep(random_int(200000, 400000));
             return $response->withJson([
                 'status' => 'ok',
-                'message' => __('A reminder email will been sent to this user if they exist'),
+                'message' => __('A reminder email will be sent to this user if they exist'),
             ]);
         }
         $this->recordRateLimitHit($request, 'pwreset', 3600);
@@ -470,6 +488,10 @@ class Login extends Base
             $user = $this->userFactory->getByLoginIdentifier($parsedRequest->getString('username') ?? '');
 
             $this->getLog()->info('Forgotten Password Request for ' . $user->userName);
+
+            if (!$this->canUsePasswordReminder($user)) {
+                throw new NotFoundException(__('Password reminder not allowed'));
+            }
 
             // Does this user have an email address associated to their user record?
             if ($user->email == '') {
@@ -562,7 +584,7 @@ class Login extends Base
 
         return $response->withJson([
             'status' => 'ok',
-            'message' => __('A reminder email will been sent to this user if they exist'),
+            'message' => __('A reminder email will be sent to this user if they exist'),
         ]);
     }
 
@@ -801,11 +823,14 @@ class Login extends Base
             // Successful 2FA — drop the failure counter for this IP.
             $this->resetRateLimit($request, 'twofactor');
 
+            // Reached from a password reset link, so finish it as a reset.
+            $passwordReset = ($_SESSION['tfaPasswordReset'] ?? null) === $user->userName;
+
             // We are logged in at this point
-            $this->completeLoginFlow($user, $request);
+            $this->completeLoginFlow($user, $request, $passwordReset);
 
             //unset the session tfaUsername
-            unset($_SESSION['tfaUsername']);
+            unset($_SESSION['tfaUsername'], $_SESSION['tfaPasswordReset']);
 
             // Commit the new session to the DB before responding, so the
             // immediate /user/me the React app fires after redirect can't race
@@ -815,7 +840,7 @@ class Login extends Base
 
             return $response->withJson([
                 'status' => 'ok',
-                'isPasswordChangeRequired' => $user->isPasswordChangeRequired === 1,
+                'isPasswordChangeRequired' => $passwordReset || $user->isPasswordChangeRequired === 1,
             ]);
         } else {
             // Record one failure against the bucket so brute-forcers progress toward the wall.
@@ -833,17 +858,18 @@ class Login extends Base
     /**
      * @param \Xibo\Entity\User $user
      * @param Request $request
+     * @param bool $passwordReset signed in from a password reset link: force a password change and end other sessions
      */
-    private function completeLoginFlow(User $user, Request $request): void
+    private function completeLoginFlow(User $user, Request $request, bool $passwordReset = false): void
     {
-        // A reserved user never signs in here.
-        if ($this->userFactory->isReserved((int)$user->userId)) {
+        // A retired or reserved user never signs in here.
+        if ($user->retired === 1 || $this->userFactory->isReserved((int)$user->userId)) {
             throw new AccessDeniedException(
                 __('Sorry this account does not exist or does not have permission to access the web portal.')
             );
         }
 
-        $user->touch();
+        $user->touch($passwordReset);
 
         $this->getLog()->info($user->userName . ' user logged in.');
 
@@ -853,6 +879,11 @@ class Login extends Base
 
         // Switch Session ID's
         $session = $this->session;
+
+        if ($passwordReset) {
+            $session->expireAllSessionsForUser($user->userId);
+        }
+
         $session->setIsExpired(0);
         $session->regenerateSessionId();
         $session->setUser($user->userId);
@@ -860,7 +891,7 @@ class Login extends Base
         $this->getLog()->setSessionHistoryId($session->get('sessionHistoryId'));
 
         // Audit Log
-        $this->getLog()->audit('User', $user->userId, 'Login Granted', [
+        $this->getLog()->audit('User', $user->userId, $passwordReset ? 'Login Granted via token' : 'Login Granted', [
                 'UserAgent' => $request->getHeader('User-Agent')
         ]);
     }
@@ -870,6 +901,16 @@ class Login extends Base
         $setting = $this->getConfig()->getSetting('PASSWORD_REMINDER_ENABLED');
         $mailFrom = $this->getConfig()->getSetting('mail_from');
         return ($setting === 'On' || $setting === 'On except Admin') && $mailFrom !== '';
+    }
+
+    private function canUsePasswordReminder(User $user): bool
+    {
+        if ($user->retired === 1) {
+            return false;
+        }
+
+        return !($this->getConfig()->getSetting('PASSWORD_REMINDER_ENABLED') === 'On except Admin'
+            && $user->isSuperAdmin());
     }
 
     /**
