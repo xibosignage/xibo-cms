@@ -1117,7 +1117,7 @@ pE.importFromProvider = function(items) {
 
   itemsResult.forEach((item) => {
     if (isNaN(item)) {
-      requestItems.push(item);
+      requestItems.push(pE.common.getProviderImportItem(item));
     }
   });
 

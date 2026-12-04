@@ -152,6 +152,26 @@ module.exports = {
   },
 
   /**
+     * Keep only the provider item fields the import endpoint reads, so the
+     * request stays within PHP's max_input_nesting_level
+     * @param {object} item - Provider search result
+     * @return {object} Import request item
+     */
+  getProviderImportItem: function(item) {
+    return {
+      id: item.id,
+      title: item.title,
+      type: item.type,
+      download: item.download,
+      duration: item.duration,
+      videoThumbnailUrl: item.videoThumbnailUrl,
+      provider: {
+        id: item.provider?.id,
+      },
+    };
+  },
+
+  /**
      * Get a module by type
      * @param {string} type - Type of media
      * @return {object} Module

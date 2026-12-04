@@ -5053,7 +5053,7 @@ lD.importFromProvider = function(items) {
 
   itemsResult.forEach((element) => {
     if (isNaN(element)) {
-      requestItems.push(element);
+      requestItems.push(lD.common.getProviderImportItem(element));
     }
   });
 
