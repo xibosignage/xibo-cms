@@ -106,6 +106,20 @@ class User extends Base
     }
 
     /**
+     * A changed password ends the user's other sessions. The session making the change stays logged in when it
+     * belongs to the user, the same as a logout from the Sessions page.
+     * @param int $userId
+     */
+    private function endSessionsAfterPasswordChange(int $userId): void
+    {
+        if ($userId === (int)$this->getUser()->userId) {
+            $this->sessionFactory->expireByUserIdExceptSessionId($userId, session_id());
+        } else {
+            $this->sessionFactory->expireByUserId($userId);
+        }
+    }
+
+    /**
      * Home Page
      * this redirects to the appropriate page for this user.
      * @param Request $request
@@ -752,6 +766,8 @@ class User extends Base
 
         $this->getLog()->debug('Homepage validated.');
 
+        $passwordChanged = false;
+
         // If we are a super admin
         if ($this->getUser()->userTypeId == 1) {
             $newPassword = $sanitizedParams->getString('newPassword');
@@ -768,6 +784,7 @@ class User extends Base
 
                 // Set the new password
                 $user->setNewPassword($newPassword);
+                $passwordChanged = true;
             }
 
             // super admin can clear the twoFactorTypeId and secret for the user.
@@ -780,6 +797,10 @@ class User extends Base
 
         // Save the user
         $user->save();
+
+        if ($passwordChanged) {
+            $this->endSessionsAfterPasswordChange((int)$user->userId);
+        }
 
         $this->getLog()->debug('User saved, about to return.');
 
@@ -1131,6 +1152,7 @@ class User extends Base
             $user->save([
                 'passwordUpdate' => true
             ]);
+            $this->endSessionsAfterPasswordChange((int)$user->userId);
         }
 
         // if we are setting up Google auth, we are expecting a code from the form, validate the code here
@@ -1352,6 +1374,8 @@ class User extends Base
 
         $user->isPasswordChangeRequired = 0;
         $user->save();
+
+        $this->endSessionsAfterPasswordChange((int)$user->userId);
 
         // Return
         $this->getState()->hydrate([
