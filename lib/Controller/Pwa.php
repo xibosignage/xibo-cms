@@ -33,6 +33,7 @@ use Xibo\Support\Exception\AccessDeniedException;
 use Xibo\Support\Exception\GeneralException;
 use Xibo\Support\Exception\InvalidArgumentException;
 use Xibo\Support\Exception\NotFoundException;
+use Xibo\Support\Sanitizer\SanitizerInterface;
 use Xibo\Xmds\Soap7;
 
 /**
@@ -73,17 +74,7 @@ class Pwa extends Base
                 throw new InvalidArgumentException(__('PWA supported from XMDS schema 7 onward.'), 'v');
             }
 
-            // Validate that this display should call this service.
-            $hardwareKey = $params->getString('hardwareKey');
-            $display = $this->displayFactory->getByLicence($hardwareKey);
-            if (!$display->isPwa()) {
-                throw new AccessDeniedException(__('Please use XMDS API'), 'hardwareKey');
-            }
-
-            // Check it is still authorised.
-            if ($display->licensed == 0) {
-                throw new AccessDeniedException(__('Display unauthorised'));
-            }
+            $this->checkDisplay($params);
 
             /** @var Soap7 $soap */
             $soap = $this->getSoap($version);
@@ -130,17 +121,7 @@ class Pwa extends Base
                 throw new InvalidArgumentException(__('PWA supported from XMDS schema 7 onward.'), 'v');
             }
 
-            // Validate that this display should call this service.
-            $hardwareKey = $params->getString('hardwareKey');
-            $display = $this->displayFactory->getByLicence($hardwareKey);
-            if (!$display->isPwa()) {
-                throw new AccessDeniedException(__('Please use XMDS API'), 'hardwareKey');
-            }
-
-            // Check it is still authorised.
-            if ($display->licensed == 0) {
-                throw new AccessDeniedException(__('Display unauthorised'));
-            }
+            $this->checkDisplay($params);
 
             /** @var Soap7 $soap */
             $soap = $this->getSoap($version);
@@ -214,6 +195,27 @@ class Pwa extends Base
         return $response
             ->withHeader('Content-Type', 'application/manifest+json')
             ->withHeader('Cache-Control', 'no-cache');
+    }
+
+    /**
+     * Check the display asking is a PWA and still authorised. A missing hardware key is a 404,
+     * like an empty or unknown one.
+     *
+     * @throws \Xibo\Support\Exception\NotFoundException
+     * @throws \Xibo\Support\Exception\AccessDeniedException
+     */
+    private function checkDisplay(SanitizerInterface $params): void
+    {
+        // Validate that this display should call this service.
+        $display = $this->displayFactory->getByLicence($params->getString('hardwareKey') ?? '');
+        if (!$display->isPwa()) {
+            throw new AccessDeniedException(__('Please use XMDS API'), 'hardwareKey');
+        }
+
+        // Check it is still authorised.
+        if ($display->licensed == 0) {
+            throw new AccessDeniedException(__('Display unauthorised'));
+        }
     }
 
     /**
