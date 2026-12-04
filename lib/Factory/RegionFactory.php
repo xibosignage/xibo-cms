@@ -170,6 +170,47 @@ class RegionFactory extends BaseFactory
     }
 
     /**
+     * The regions that play the widgets of a playlist: the region that owns it and, for a sub-playlist,
+     * the regions it's used in. The playlist's own region comes first. Canvas regions only count when
+     * they own the playlist, as a canvas renders every widget it holds.
+     * @param int $playlistId
+     * @return Region[]
+     */
+    public function getByWidgetPlaylistId(int $playlistId): array
+    {
+        $entries = [];
+        foreach ($this->getStore()->select('
+            SELECT `region`.regionId,
+                `region`.layoutId,
+                `region`.ownerId,
+                `region`.name,
+                `region`.width,
+                `region`.height,
+                `region`.top,
+                `region`.left,
+                `region`.zIndex,
+                `region`.type,
+                `region`.duration,
+                `region`.isDrawer,
+                `region`.syncKey
+              FROM `lkplaylistplaylist`
+                INNER JOIN `playlist`
+                ON `playlist`.playlistId = `lkplaylistplaylist`.parentId
+                INNER JOIN `region`
+                ON `region`.regionId = `playlist`.regionId
+             WHERE `lkplaylistplaylist`.childId = :playlistId
+                AND (`lkplaylistplaylist`.depth = 0 OR IFNULL(`region`.type, \'\') <> \'canvas\')
+             ORDER BY `lkplaylistplaylist`.depth, `region`.regionId
+        ', [
+            'playlistId' => $playlistId,
+        ]) as $row) {
+            $entries[] = $this->hydrate($this->createEmpty(), $row);
+        }
+
+        return $entries;
+    }
+
+    /**
      * Load a region
      * @param int $regionId
      * @return Region

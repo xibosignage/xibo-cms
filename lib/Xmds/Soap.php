@@ -35,6 +35,7 @@ use Xibo\Entity\Layout;
 use Xibo\Entity\Region;
 use Xibo\Entity\RequiredFile;
 use Xibo\Entity\Schedule;
+use Xibo\Entity\Widget;
 use Xibo\Event\DataConnectorScriptRequestEvent;
 use Xibo\Event\XmdsContentRequestEvent;
 use Xibo\Event\XmdsDependencyListEvent;
@@ -2917,7 +2918,7 @@ class Soap
         // Sanitize
         $serverKey = $sanitizer->getString('serverKey');
         $hardwareKey = $sanitizer->getString('hardwareKey');
-        $layoutId = $sanitizer->getInt('layoutId');
+        // The layoutId isn't used, and the regionId is only a hint: the region comes from the widget.
         $regionId = $sanitizer->getString('regionId');
         $mediaId = $sanitizer->getString('mediaId');
 
@@ -2951,8 +2952,8 @@ class Soap
                 $mediaId
             );
 
-            $region = $this->regionFactory->getById($regionId);
             $widget = $this->widgetFactory->loadByWidgetId($mediaId);
+            $region = $this->getResourceRegion($widget, $regionId);
 
             // If this is a canvas region we add all our widgets to this.
             if ($region->type === 'canvas') {
@@ -3103,6 +3104,35 @@ class Soap
         $this->logBandwidth($this->display->displayId, Bandwidth::$GETRESOURCE, strlen($resource));
 
         return $resource;
+    }
+
+    /**
+     * The region to render a GetResource widget in, taken from the widget's own playlist.
+     * The regionId sent by the player is only used to choose between the regions that hold the widget,
+     * which happens when the widget is in a sub-playlist used in more than one region.
+     * @param Widget $widget
+     * @param string|null $requestedRegionId
+     * @return Region
+     * @throws NotFoundException
+     */
+    protected function getResourceRegion(Widget $widget, ?string $requestedRegionId): Region
+    {
+        $regions = $this->regionFactory->getByWidgetPlaylistId((int)$widget->playlistId);
+        if (count($regions) <= 0) {
+            throw new NotFoundException(__('Region not found'));
+        }
+
+        foreach ($regions as $region) {
+            if ((string)$region->regionId === (string)$requestedRegionId) {
+                return $region;
+            }
+        }
+
+        // Shows when the display is auditing.
+        $this->getLog()->info('getResource: regionId ' . $requestedRegionId . ' does not hold widgetId '
+            . $widget->widgetId . ', using regionId ' . $regions[0]->regionId);
+
+        return $regions[0];
     }
 
     /**
