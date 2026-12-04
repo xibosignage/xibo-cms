@@ -63,6 +63,21 @@ class DisplayFactoryUnauthoriseOverLimitTest extends TestCase
         $this->assertStringNotContainsString('client_type', $this->sql);
     }
 
+    // Regression test for unauthoriseOverLimit(), not for the count of displays in use: a CMS already over its limit
+    // (19 of 10, a mix of player types) is trimmed back to the limit, least recently seen first, whatever the type.
+    public function testCmsAlreadyOverTheLimitIsTrimmedToIt(): void
+    {
+        $types = ['chromeOS', 'windows', 'android', 'linux', 'sssp', 'lg'];
+        for ($i = 1; $i <= 19; $i++) {
+            $this->display($i, $types[$i % count($types)]);
+        }
+
+        $result = $this->factory()->unauthoriseOverLimit(10, 'Over the limit.');
+
+        $this->assertSame(range(1, 9), $this->unauthorised);
+        $this->assertCount(9, $result);
+    }
+
     public function testWithinTheLimitNothingIsUnauthorised(): void
     {
         $this->display(1, 'windows');

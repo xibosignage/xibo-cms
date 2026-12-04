@@ -206,6 +206,9 @@ class Display implements \JsonSerializable, XmrTargetInterface
     /** The authorisation asked for since the last save, or null. */
     private ?DisplayAuthoriseEvent $authoriseEvent = null;
 
+    /** Whether isDisplaySlotAvailable() took the display slot lock, held until this request commits. */
+    private bool $slotLocked = false;
+
     /** Whether the last slot check gave up waiting for another authorisation. */
     private bool $slotLockTimedOut = false;
 
@@ -1044,7 +1047,7 @@ class Display implements \JsonSerializable, XmrTargetInterface
     public function requestAuthorisation(): ?string
     {
         if ($this->authoriseEvent === null) {
-            $this->authoriseEvent = new DisplayAuthoriseEvent($this);
+            $this->authoriseEvent = new DisplayAuthoriseEvent($this, $this->slotLocked);
             $this->getDispatcher()->dispatch($this->authoriseEvent, DisplayAuthoriseEvent::$NAME);
         }
 
@@ -1058,6 +1061,7 @@ class Display implements \JsonSerializable, XmrTargetInterface
     public function isDisplaySlotAvailable(): bool
     {
         $this->slotLockTimedOut = false;
+        $this->slotLocked = false;
 
         // Only a display that is being authorised now takes a new slot.
         if ($this->currentlyLicensed == $this->licensed || $this->licensed != 1) {
@@ -1080,6 +1084,7 @@ class Display implements \JsonSerializable, XmrTargetInterface
             $this->slotLockTimedOut = true;
             return false;
         }
+        $this->slotLocked = true;
 
         $event = new DisplayLimitEvent($this);
         $this->getDispatcher()->dispatch($event, DisplayLimitEvent::$NAME);

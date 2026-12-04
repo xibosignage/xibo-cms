@@ -52,9 +52,22 @@ class DisplayAuthoriseEvent extends Event
     /** Anything a listener needs to carry from REQUEST to SAVED. */
     private mixed $listenerData = null;
 
-    public function __construct(private readonly Display $display)
+    /**
+     * @param bool $isSlotLocked whether this request holds the display slot lock (xibo_display_slots) until it
+     *   commits, so no other authorisation can run alongside it
+     */
+    public function __construct(private readonly Display $display, private readonly bool $isSlotLocked = false)
     {
         $this->isNewDisplay = empty($display->displayId);
+    }
+
+    /**
+     * Whether this request holds the display slot lock until it commits: only then is no other authorisation running
+     * alongside it. A display already authorised (an XMDS re-authorise) is asked for without it.
+     */
+    public function isSlotLocked(): bool
+    {
+        return $this->isSlotLocked;
     }
 
     public function getDisplay(): Display

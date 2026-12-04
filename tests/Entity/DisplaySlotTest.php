@@ -28,6 +28,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Xibo\Entity\Display;
+use Xibo\Event\DisplayAuthoriseEvent;
 use Xibo\Event\DisplayLimitEvent;
 use Xibo\Factory\DisplayFactory;
 use Xibo\Factory\DisplayGroupFactory;
@@ -137,6 +138,33 @@ class DisplaySlotTest extends TestCase
         $this->expectExceptionMessage('Every display licence is in use');
 
         $this->authorising()->save(['validate' => false]);
+    }
+
+    // The authorise listener only syncs the displays that hold a slot while this lock is held (#2320).
+    public function testTheAuthorisationKnowsWhetherTheSlotLockIsHeld(): void
+    {
+        $this->limit(10, used: 0);
+        $this->store->method('lockUntilCommit')->willReturn(true);
+        $locked = [];
+        $this->dispatcher->addListener(
+            DisplayAuthoriseEvent::$NAME,
+            function (DisplayAuthoriseEvent $event) use (&$locked) {
+                $locked[] = $event->isSlotLocked();
+            }
+        );
+
+        // A new authorisation takes the lock.
+        $display = $this->authorising();
+        $this->assertTrue($display->isDisplaySlotAvailable());
+        $display->requestAuthorisation();
+
+        // An XMDS re-authorise of a display already authorised doesn't.
+        $display = $this->display(currentlyLicensed: 1);
+        $display->licensed = 1;
+        $this->assertTrue($display->isDisplaySlotAvailable());
+        $display->requestAuthorisation();
+
+        $this->assertSame([true, false], $locked);
     }
 
     public function testDisplayNotBeingAuthorisedIsNotChecked(): void
