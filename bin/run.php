@@ -79,7 +79,7 @@ $app->setBasePath($container->get('basePath'));
 $app->configService = $container->get('configService');
 
 // Check for upgrade after we've loaded settings to make sure the main app gets any custom settings it needs.
-if (\Xibo\Helper\Environment::migrationPending()) {
+if (\Xibo\Helper\Environment::migrationBlocks()) {
     die('Upgrade pending');
 }
 

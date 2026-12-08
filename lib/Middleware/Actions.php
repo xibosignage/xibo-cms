@@ -59,8 +59,8 @@ class Actions implements Middleware
 
     public function process(Request $request, RequestHandler $handler): Response
     {
-        // Do not proceed unless we have completed an upgrade
-        if (Environment::migrationPending()) {
+        // Do not proceed while pending migrations block the CMS
+        if (Environment::migrationBlocks()) {
             return $handler->handle($request);
         }
 

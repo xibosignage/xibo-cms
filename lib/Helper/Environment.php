@@ -63,6 +63,15 @@ class Environment
     }
 
     /**
+     * Should the CMS refuse to run until the database migrations have run?
+     * @return bool
+     */
+    public static function migrationBlocks(): bool
+    {
+        return self::migrationPending();
+    }
+
+    /**
      * Get Migration Status
      * @return int
      */

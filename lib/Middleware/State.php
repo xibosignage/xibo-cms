@@ -85,7 +85,7 @@ class State implements Middleware
 
         // Get to see if upgrade is pending, we don't want to throw this when we are on error page, causes
         // redirect problems with error handler.
-        if (Environment::migrationPending() && $request->getUri()->getPath() != '/error') {
+        if (Environment::migrationBlocks() && $request->getUri()->getPath() != '/error') {
             throw new UpgradePendingException();
         }
 
