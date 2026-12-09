@@ -390,7 +390,8 @@ Only **XMDS API tests** exist in `phpunit.xml` (`tests/Xmds/`). The integration 
 1. Run: `vendor/bin/phinx create MigrationName -c phinx.php`
 2. Edit generated file in `db/migrations/`
 3. Implement `up()` and `down()` methods
-4. Test: `vendor/bin/phinx migrate -c phinx.php`
+4. Check it follows the migration rule below (only add; removals over two releases)
+5. Test: `vendor/bin/phinx migrate -c phinx.php`
 
 ### Creating a Custom Widget/Module
 
@@ -411,7 +412,12 @@ Only **XMDS API tests** exist in `phpunit.xml` (`tests/Xmds/`). The integration 
 ## Important Notes for Code Changes
 
 - **PHP Code Style**: Enforced via PHPCS with xibosignage/support ruleset; run `composer phpcs` before committing
-- **Database Changes**: Always add Phinx migration, never modify tables directly
+- **Database Changes**: Always add Phinx migration, never modify tables directly. The CMS can serve new code before its migrations have run, and a rollback runs the old code on the new schema, so every migration must be safe both ways:
+  - Migrations only add: new tables, nullable columns (or columns with a default), setting rows the code falls back on when they are missing
+  - Removals and renames take two releases: first release stops using the old column or table, a later release drops it
+  - New code must not write values the old schema can't hold (e.g. a longer string into a column a migration widens)
+  - A migration that adds a setting row sets `userSee`/`userChange` on the row if it already exists (Settings can save it before the migration runs), instead of skipping it
+  - Check this in the review of any PR that adds a migration
 - **Frontend Changes**: Require `npm run build` (or `npm run publish` for production)
 - **API Documentation**: Use OpenAPI annotations (`@SWG\*`) in controller methods
 - **Event Publishing**: Use `EventDispatcherInterface` for loose coupling
