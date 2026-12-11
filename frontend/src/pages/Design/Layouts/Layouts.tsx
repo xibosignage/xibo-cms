@@ -50,6 +50,7 @@ import { useAutoSubmit } from '@/hooks/useAutoSubmit';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { useFilteredTabs } from '@/hooks/useFilteredTabs';
 import { useFolderActions } from '@/hooks/useFolderActions';
+import { useFolderTreeVisible } from '@/hooks/useFolderTreeVisible';
 import { useOwner } from '@/hooks/useOwner';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useSelectionState } from '@/hooks/useSelectionState';
@@ -116,6 +117,8 @@ export default function Layouts() {
     filterInputs: LAYOUT_INITIAL_FILTER_STATE,
     folderId: canViewFolders ? homeFolderId : null,
   });
+  const { isFolderTreeVisible, isFolderTreeStatePending, setFolderTreeVisible } =
+    useFolderTreeVisible('layout_page');
 
   const location = useLocation();
   const activeDisplayGroupId = location.state?.activeDisplayGroupId as number | undefined;
@@ -134,7 +137,6 @@ export default function Layouts() {
   const [showInfoPanel, setShowInfoPanel] = useState(false);
 
   const [selectedFolderName, setSelectedFolderName] = useState(t('Root Folder'));
-  const [showFolderSidebar, setShowFolderSidebar] = useState(false);
   const [activeModal, setActiveModal] = useState<ModalType | null>(null);
 
   const [itemsToDelete, setItemsToDelete] = useState<Layout[]>([]);
@@ -445,14 +447,16 @@ export default function Layouts() {
 
   return (
     <section className="flex h-full w-full min-h-0 relative outline-none overflow-hidden">
-      <FolderSidebar
-        isOpen={showFolderSidebar}
-        selectedFolderId={selectedFolderId}
-        onSelect={handleFolderChange}
-        onClose={() => setShowFolderSidebar(false)}
-        onAction={folderActions.openAction}
-        refreshTrigger={folderRefreshTrigger}
-      />
+      {!isFolderTreeStatePending && (
+        <FolderSidebar
+          isOpen={isFolderTreeVisible}
+          selectedFolderId={selectedFolderId}
+          onSelect={handleFolderChange}
+          onClose={() => setFolderTreeVisible(false)}
+          onAction={folderActions.openAction}
+          refreshTrigger={folderRefreshTrigger}
+        />
+      )}
       <div className="flex-1 flex flex-col min-h-0 min-w-0 px-5 pb-5">
         <div className="flex flex-row justify-between py-4 items-center gap-4">
           <TabNav activeTab="Layouts" navigation={libraryTabs} />
@@ -484,8 +488,8 @@ export default function Layouts() {
             <FolderBreadcrumb
               currentFolderId={selectedFolderId}
               onNavigate={handleFolderChange}
-              isSidebarOpen={showFolderSidebar}
-              onToggleSidebar={() => setShowFolderSidebar(!showFolderSidebar)}
+              isSidebarOpen={isFolderTreeVisible}
+              onToggleSidebar={() => setFolderTreeVisible(!isFolderTreeVisible)}
               onAction={folderActions.openAction}
               refreshTrigger={folderRefreshTrigger}
             />

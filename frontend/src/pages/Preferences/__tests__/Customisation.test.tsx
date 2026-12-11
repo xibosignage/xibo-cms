@@ -24,7 +24,7 @@
 // Registers the notify mock before the component loads.
 import '@/testUtils/notifyMock';
 
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi, beforeEach, afterEach, describe, test, expect } from 'vitest';
 
@@ -187,6 +187,95 @@ describe('Preferences - Customisation tab', () => {
 
       await waitFor(() => expect(mockNotifySuccess).toHaveBeenCalledTimes(1));
       expect(saveButton()).toBeEnabled();
+    });
+  });
+
+  // React 19 resets a form after its `action` runs, which put changed checkboxes back to their
+  // initial values. Save is enabled again in the same update as that reset, so each test waits
+  // for it before checking.
+  describe('after saving', () => {
+    const saveAndWait = async (user: ReturnType<typeof userEvent.setup>, saves = 1) => {
+      await user.click(saveButton());
+      await waitFor(() => expect(mockNotifySuccess).toHaveBeenCalledTimes(saves));
+      await waitFor(() => expect(saveButton()).toBeEnabled());
+    };
+
+    test('an unticked box stays unticked', async () => {
+      const user = userEvent.setup();
+      renderCustomisation();
+      expect(checkbox(FOLDER_TREE)).toBeChecked();
+
+      await user.click(checkbox(FOLDER_TREE));
+      await saveAndWait(user);
+
+      expect(checkbox(FOLDER_TREE)).not.toBeChecked();
+    });
+
+    test('a ticked box stays ticked', async () => {
+      const user = userEvent.setup();
+      renderCustomisation();
+      expect(checkbox(LIBRARY_DURATION)).not.toBeChecked();
+
+      await user.click(checkbox(LIBRARY_DURATION));
+      await saveAndWait(user);
+
+      expect(checkbox(LIBRARY_DURATION)).toBeChecked();
+    });
+
+    test('a second save shows the latest value', async () => {
+      const user = userEvent.setup();
+      renderCustomisation();
+      expect(checkbox(FOLDER_TREE)).toBeChecked();
+
+      await user.click(checkbox(FOLDER_TREE));
+      await saveAndWait(user);
+      expect(checkbox(FOLDER_TREE)).not.toBeChecked();
+      await user.click(checkbox(FOLDER_TREE));
+      await saveAndWait(user, 2);
+
+      expect(checkbox(FOLDER_TREE)).toBeChecked();
+      expect(api.saveUserPreferencesBulk).toHaveBeenLastCalledWith(
+        expect.objectContaining({ rememberFolderTreeStateGlobally: 'on' }),
+      );
+    });
+
+    test('saving does not reload the page', async () => {
+      renderCustomisation();
+      const form = saveButton().closest('form') as HTMLFormElement;
+      expect(form).toBeInstanceOf(HTMLFormElement);
+
+      // fireEvent returns false only when the submit's default (a page reload) was prevented.
+      expect(fireEvent.submit(form)).toBe(false);
+
+      await waitFor(() => expect(mockNotifySuccess).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(saveButton()).toBeEnabled());
+    });
+
+    test('saving without changes leaves every box as it was', async () => {
+      const user = userEvent.setup();
+      renderCustomisation();
+
+      await saveAndWait(user);
+
+      expect(checkbox(LIBRARY_DURATION)).not.toBeChecked();
+      expect(checkbox(THUMBNAIL_COLUMN)).toBeChecked();
+      expect(checkbox(CLEAR_AUTO_SUBMIT)).not.toBeChecked();
+      expect(checkbox(FOLDER_TREE)).toBeChecked();
+    });
+
+    test('a failed save keeps the boxes as the user left them', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      stubSavePreferencesFail();
+      const user = userEvent.setup();
+      renderCustomisation();
+      expect(checkbox(FOLDER_TREE)).toBeChecked();
+
+      await user.click(checkbox(FOLDER_TREE));
+      await user.click(saveButton());
+      await screen.findByRole('alert');
+      await waitFor(() => expect(saveButton()).toBeEnabled());
+
+      expect(checkbox(FOLDER_TREE)).not.toBeChecked();
     });
   });
 

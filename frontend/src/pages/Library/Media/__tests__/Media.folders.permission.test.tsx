@@ -98,7 +98,8 @@ describe('Media page – folder permissions', () => {
 
       await screen.findByRole('table');
 
-      expect(screen.queryByText('Select Folder')).toBeInTheDocument();
+      // The sidebar waits for the saved folder tree state before it renders.
+      expect(await screen.findByText('Select Folder')).toBeInTheDocument();
     });
   });
 

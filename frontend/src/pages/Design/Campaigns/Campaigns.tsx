@@ -46,6 +46,7 @@ import { useUserContext } from '@/context/UserContext';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { useFilteredTabs } from '@/hooks/useFilteredTabs';
 import { useFolderActions } from '@/hooks/useFolderActions';
+import { useFolderTreeVisible } from '@/hooks/useFolderTreeVisible';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useSelectionState } from '@/hooks/useSelectionState';
 import { useTableState } from '@/hooks/useTableState';
@@ -121,6 +122,8 @@ export default function Campaigns() {
     filterInputs: CAMPAIGN_INITIAL_FILTER_STATE,
     folderId: canViewFolders ? homeFolderId : null,
   });
+  const { isFolderTreeVisible, isFolderTreeStatePending, setFolderTreeVisible } =
+    useFolderTreeVisible('campaign_page');
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -134,7 +137,6 @@ export default function Campaigns() {
   const [folderRefreshTrigger, setFolderRefreshTrigger] = useState(0);
   const [openFilter, setOpenFilter] = useState(false);
 
-  const [showFolderSidebar, setShowFolderSidebar] = useState(false);
   const [activeModal, setActiveModal] = useState<ModalType | null>(null);
 
   const [itemsToDelete, setItemsToDelete] = useState<Campaign[]>([]);
@@ -349,14 +351,16 @@ export default function Campaigns() {
 
   return (
     <section className="flex h-full w-full min-h-0 relative outline-none overflow-hidden">
-      <FolderSidebar
-        isOpen={showFolderSidebar}
-        selectedFolderId={selectedFolderId}
-        onSelect={handleFolderChange}
-        onClose={() => setShowFolderSidebar(false)}
-        onAction={folderActions.openAction}
-        refreshTrigger={folderRefreshTrigger}
-      />
+      {!isFolderTreeStatePending && (
+        <FolderSidebar
+          isOpen={isFolderTreeVisible}
+          selectedFolderId={selectedFolderId}
+          onSelect={handleFolderChange}
+          onClose={() => setFolderTreeVisible(false)}
+          onAction={folderActions.openAction}
+          refreshTrigger={folderRefreshTrigger}
+        />
+      )}
       <div className="flex-1 flex flex-col min-h-0 min-w-0 px-5 pb-5">
         <div className="flex flex-row justify-between py-4 items-center gap-4">
           <TabNav activeTab="Campaigns" navigation={libraryTabs} />
@@ -378,8 +382,8 @@ export default function Campaigns() {
             <FolderBreadcrumb
               currentFolderId={selectedFolderId}
               onNavigate={handleFolderChange}
-              isSidebarOpen={showFolderSidebar}
-              onToggleSidebar={() => setShowFolderSidebar(!showFolderSidebar)}
+              isSidebarOpen={isFolderTreeVisible}
+              onToggleSidebar={() => setFolderTreeVisible(!isFolderTreeVisible)}
               onAction={folderActions.openAction}
               refreshTrigger={folderRefreshTrigger}
             />

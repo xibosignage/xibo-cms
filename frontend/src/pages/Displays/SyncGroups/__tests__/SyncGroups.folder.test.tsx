@@ -137,7 +137,7 @@ describe('Sync Groups page - folder change side effects', () => {
     renderWithUser();
     await screen.findByText(mockSyncGroup.name);
 
-    await user.click(screen.getByRole('button', { name: /select folder 7/i }));
+    await user.click(await screen.findByRole('button', { name: /select folder 7/i }));
 
     await waitFor(() => {
       expect(fetchSyncGroups).toHaveBeenCalledWith(
@@ -163,7 +163,7 @@ describe('Sync Groups page - folder change side effects', () => {
     expect(rowCheckbox).toBeChecked();
 
     // Switch folder — selection should reset.
-    await user.click(screen.getByRole('button', { name: /select folder 7/i }));
+    await user.click(await screen.findByRole('button', { name: /select folder 7/i }));
 
     await waitFor(() => {
       const refreshed = screen.getAllByRole('checkbox', {

@@ -52,6 +52,7 @@ import { useUserContext } from '@/context/UserContext';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { useFilteredTabs } from '@/hooks/useFilteredTabs';
 import { useFolderActions } from '@/hooks/useFolderActions';
+import { useFolderTreeVisible } from '@/hooks/useFolderTreeVisible';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useTableState } from '@/hooks/useTableState';
 import type { SyncGroup } from '@/types/syncGroup';
@@ -93,12 +94,13 @@ export default function SyncGroups() {
     filterInputs: INITIAL_FILTER_STATE,
     folderId: canViewFolders ? homeFolderId : null,
   });
+  const { isFolderTreeVisible, isFolderTreeStatePending, setFolderTreeVisible } =
+    useFolderTreeVisible('syncgroup_page');
 
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [selectionCache, setSelectionCache] = useState<Record<string, SyncGroup>>({});
   const [openFilter, setOpenFilter] = useState(false);
   const [folderRefreshTrigger, setFolderRefreshTrigger] = useState(0);
-  const [showFolderSidebar, setShowFolderSidebar] = useState(false);
 
   const [activeModal, setActiveModal] = useState<ModalType | null>(null);
   const [itemsToDelete, setItemsToDelete] = useState<SyncGroup[]>([]);
@@ -284,12 +286,12 @@ export default function SyncGroups() {
   return (
     <>
       <section className="flex h-full w-full min-h-0 relative outline-none overflow-hidden">
-        {canViewFolders && (
+        {canViewFolders && !isFolderTreeStatePending && (
           <FolderSidebar
-            isOpen={showFolderSidebar}
+            isOpen={isFolderTreeVisible}
             selectedFolderId={selectedFolderId}
             onSelect={handleFolderChange}
-            onClose={() => setShowFolderSidebar(false)}
+            onClose={() => setFolderTreeVisible(false)}
             onAction={folderActions.openAction}
             refreshTrigger={folderRefreshTrigger}
           />
@@ -319,8 +321,8 @@ export default function SyncGroups() {
                 <FolderBreadcrumb
                   currentFolderId={selectedFolderId}
                   onNavigate={handleFolderChange}
-                  isSidebarOpen={showFolderSidebar}
-                  onToggleSidebar={() => setShowFolderSidebar(!showFolderSidebar)}
+                  isSidebarOpen={isFolderTreeVisible}
+                  onToggleSidebar={() => setFolderTreeVisible(!isFolderTreeVisible)}
                   onAction={folderActions.openAction}
                   refreshTrigger={folderRefreshTrigger}
                 />

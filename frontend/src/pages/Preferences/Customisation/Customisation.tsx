@@ -22,7 +22,7 @@
  */
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useActionState, useState } from 'react';
+import { startTransition, useActionState, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import Button from '@/components/ui/Button';
@@ -100,7 +100,11 @@ export default function Customisation() {
         {submitError && <InfoBanner type="danger">{submitError}</InfoBanner>}
 
         <form
-          action={submitAction}
+          onSubmit={(e) => {
+            // Not `action`: React resets the form after one, reverting the checkboxes.
+            e.preventDefault();
+            startTransition(() => submitAction());
+          }}
           className="flex flex-col gap-6 p-5 bg-white rounded-lg border border-gray-200"
         >
           <Checkbox

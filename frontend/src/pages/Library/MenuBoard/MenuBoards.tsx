@@ -51,6 +51,7 @@ import { DataTable } from '@/components/ui/table/DataTable';
 import { useUserContext } from '@/context/UserContext';
 import { useFilteredTabs } from '@/hooks/useFilteredTabs';
 import { useFolderActions } from '@/hooks/useFolderActions';
+import { useFolderTreeVisible } from '@/hooks/useFolderTreeVisible';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useTableState } from '@/hooks/useTableState';
 import type { MenuBoard } from '@/types/menuBoard';
@@ -97,12 +98,13 @@ export default function MenuBoards() {
     filterInputs: INITIAL_FILTER_STATE,
     folderId: canViewFolders ? homeFolderId : null,
   });
+  const { isFolderTreeVisible, isFolderTreeStatePending, setFolderTreeVisible } =
+    useFolderTreeVisible('menuBoard_page');
 
   const [folderRefreshTrigger, setFolderRefreshTrigger] = useState(0);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [selectionCache, setSelectionCache] = useState<Record<string, MenuBoard>>({});
   const [openFilter, setOpenFilter] = useState(false);
-  const [showFolderSidebar, setShowFolderSidebar] = useState(false);
   const [activeModal, setActiveModal] = useState<ModalType>(null);
 
   const [itemsToDelete, setItemsToDelete] = useState<MenuBoard[]>([]);
@@ -283,14 +285,16 @@ export default function MenuBoards() {
 
   return (
     <section className="flex h-full w-full min-h-0 relative outline-none overflow-hidden">
-      <FolderSidebar
-        isOpen={showFolderSidebar}
-        selectedFolderId={selectedFolderId}
-        onSelect={handleFolderChange}
-        onClose={() => setShowFolderSidebar(false)}
-        onAction={folderActions.openAction}
-        refreshTrigger={folderRefreshTrigger}
-      />
+      {!isFolderTreeStatePending && (
+        <FolderSidebar
+          isOpen={isFolderTreeVisible}
+          selectedFolderId={selectedFolderId}
+          onSelect={handleFolderChange}
+          onClose={() => setFolderTreeVisible(false)}
+          onAction={folderActions.openAction}
+          refreshTrigger={folderRefreshTrigger}
+        />
+      )}
       <div className="flex-1 flex flex-col min-h-0 min-w-0 px-5 pb-5">
         <div className="flex flex-row justify-between py-4 items-center gap-4">
           <TabNav activeTab="Menu Boards" navigation={libraryTabs} />
@@ -312,8 +316,8 @@ export default function MenuBoards() {
             <FolderBreadcrumb
               currentFolderId={selectedFolderId}
               onNavigate={handleFolderChange}
-              isSidebarOpen={showFolderSidebar}
-              onToggleSidebar={() => setShowFolderSidebar(!showFolderSidebar)}
+              isSidebarOpen={isFolderTreeVisible}
+              onToggleSidebar={() => setFolderTreeVisible(!isFolderTreeVisible)}
               onAction={folderActions.openAction}
               refreshTrigger={folderRefreshTrigger}
             />

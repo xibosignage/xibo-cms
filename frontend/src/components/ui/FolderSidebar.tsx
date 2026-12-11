@@ -110,7 +110,7 @@ export default function FolderSidebar({
               className="absolute right-0 top-0 size-7 m-1 -outline-offset-2"
               onClick={() => onClose()}
             >
-              <X className="size-4" onClick={() => onClose()} />
+              <X className="size-4" />
             </Button>
           </div>
 
