@@ -23,9 +23,7 @@
 
 const path = require('path');
 const webpack = require('webpack');
-const {CleanWebpackPlugin} = require('clean-webpack-plugin');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
-const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 
 const config = {
   // Add common Configurations
@@ -45,7 +43,6 @@ const mainConfig = Object.assign({}, config, {
     preview: './ui/bundle_preview.js',
     datatables: './ui/bundle_datatables.js',
     codeEditor: './ui/bundle_code_editor.js',
-    dompurify: './ui/bundle_dompurify.js',
     wysiwygEditor: './ui/bundle_wysiwyg_editor.js',
     leaflet: './ui/bundle_leaflet.js',
     fileUpload: './ui/src/core/file-upload.js',
@@ -53,6 +50,7 @@ const mainConfig = Object.assign({}, config, {
   output: {
     path: path.resolve(__dirname, 'web/dist'),
     filename: '[name].bundle.min.js',
+    clean: true,
   },
   target: ['web', 'es5'],
   module: {
@@ -146,10 +144,6 @@ const mainConfig = Object.assign({}, config, {
     ],
   },
   plugins: [
-    new CleanWebpackPlugin({
-      // To make sure it runs only on the first config
-      cleanOnceBeforeBuildPatterns: ['**/*', '!pages/**'],
-    }),
     new CopyWebpackPlugin({
       patterns: [
         // Copy directory contents to {output}/
@@ -236,9 +230,6 @@ const moduleConfig = function(env) {
       new webpack.ProvidePlugin({
         $: 'jquery',
         jQuery: 'jquery',
-      }),
-      new CleanWebpackPlugin({
-        cleanOnceBeforeBuildPatterns: ['modules/*.min.js'],
       }),
       new CopyWebpackPlugin({
         patterns: [

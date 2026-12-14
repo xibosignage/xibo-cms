@@ -91,7 +91,7 @@ cd frontend
 # Start Vite dev server on port 5173 (requires Docker PHP app running at http://localhost)
 npm run dev
 
-# Production build — outputs to web/dist/pages/
+# Production build — outputs to frontend/dist/ (deployed to web/app/)
 npm run build
 
 # Type-check only (no emit)
@@ -236,7 +236,7 @@ frontend/
   │   ├── services/       # RTK Query API slices (layoutsApi, etc.)
   │   ├── types/          # TypeScript interfaces (Layout, Campaign, Media, Tag, etc.)
   │   └── utils/          # Shared utilities
-  └── vite.config.ts      # Vite build config; compiled output goes to web/dist/pages/
+  └── vite.config.ts      # Vite build config; compiled output goes to frontend/dist/ (deployed to web/app/)
 ```
 
 ### Core Design Patterns
