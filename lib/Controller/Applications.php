@@ -298,8 +298,8 @@ class Applications extends Base
 
         $server->enableGrantType(
             new AuthCodeGrant(
-                new AuthCodeRepository($this->pool),
-                new RefreshTokenRepository($this->getLog(), $this->pool),
+                new AuthCodeRepository($this->pool, $this->applicationFactory),
+                new RefreshTokenRepository($this->getLog(), $this->pool, $this->applicationFactory),
                 new \DateInterval('PT10M')
             ),
             new \DateInterval('PT1H')
@@ -627,20 +627,7 @@ class Applications extends Base
             throw new InvalidArgumentException(__('Access denied: You do not own this authorization.'));
         }
 
-        // remove record in lk table
-        $this->applicationFactory->revokeAuthorised($userId, $client->key);
-        // clear cache for this clientId/userId pair, this is how we know the application is no longer approved
-        $this->pool->getItem('C_' . $client->key . '/' . $userId)->clear();
-
-        $this->getLog()->audit(
-            'Auth',
-            0,
-            'Application access revoked',
-            [
-                'Application identifier ends with' => substr($client->key, -8),
-                'Application Name' => $client->getName()
-            ]
-        );
+        $this->applicationFactory->revokeAccess($client->key, $client->getName(), (int)$userId);
 
         return $response->withStatus(204);
     }

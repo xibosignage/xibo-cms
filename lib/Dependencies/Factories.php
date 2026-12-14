@@ -54,7 +54,8 @@ class Factories
                 $repository = new \Xibo\Factory\ApplicationFactory(
                     $c->get('user'),
                     $c->get('applicationRedirectUriFactory'),
-                    $c->get('applicationScopeFactory')
+                    $c->get('applicationScopeFactory'),
+                    $c->get('pool')
                 );
                 $repository->useBaseDependenciesService($c->get('RepositoryBaseDependenciesService'));
                 return $repository;

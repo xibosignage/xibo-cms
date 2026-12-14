@@ -27,14 +27,14 @@ namespace Xibo\OAuth;
 use League\OAuth2\Server\Entities\AuthCodeEntityInterface;
 use League\OAuth2\Server\Repositories\AuthCodeRepositoryInterface;
 use Stash\Interfaces\PoolInterface;
+use Xibo\Factory\ApplicationFactory;
 
 class AuthCodeRepository implements AuthCodeRepositoryInterface
 {
-    private PoolInterface $pool;
-
-    public function __construct(PoolInterface $pool)
-    {
-        $this->pool = $pool;
+    public function __construct(
+        private readonly PoolInterface $pool,
+        private readonly ApplicationFactory $applicationFactory
+    ) {
     }
 
     /**
@@ -48,7 +48,12 @@ class AuthCodeRepository implements AuthCodeRepositoryInterface
         $date = $date->add(new \DateInterval('P1D'));
 
         $cache = $this->pool->getItem('A_' . $authCodeEntity->getIdentifier());
-        $cache->set(['used' => false]);
+        $cache->set([
+            'used' => false,
+            'client' => $authCodeEntity->getClient()->getIdentifier(),
+            'userIdentifier' => $authCodeEntity->getUserIdentifier(),
+            'issuedAt' => time(),
+        ]);
         $cache->expiresAt($date);
         $this->pool->saveDeferred($cache);
     }
@@ -81,7 +86,18 @@ class AuthCodeRepository implements AuthCodeRepositoryInterface
             return true;
         }
 
-        return !empty($data['used']);
+        if (!empty($data['used'])) {
+            return true;
+        }
+
+        // a code issued before the user's approval was revoked can't be exchanged afterwards.
+        // codes cached before the client and user were stored expire within minutes, so they skip this.
+        return isset($data['client'], $data['userIdentifier'])
+            && $this->applicationFactory->isIssuedBeforeRevoke(
+                $data['client'],
+                $data['userIdentifier'],
+                $data['issuedAt'] ?? null
+            );
     }
 
     /**

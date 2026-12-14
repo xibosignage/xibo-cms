@@ -25,6 +25,7 @@
 namespace Xibo\Factory;
 
 use League\OAuth2\Server\Repositories\ClientRepositoryInterface;
+use Stash\Interfaces\PoolInterface;
 use Xibo\Entity\Application;
 use Xibo\Entity\User;
 use Xibo\Support\Exception\NotFoundException;
@@ -35,10 +36,14 @@ use Xibo\Support\Exception\NotFoundException;
  */
 class ApplicationFactory extends BaseFactory implements ClientRepositoryInterface
 {
+    /** MySQL's "table doesn't exist": the oauth_client_user_revoked migration hasn't run yet. */
+    private const NO_TABLE = '42S02';
+
     public function __construct(
         User $user,
         private readonly ApplicationRedirectUriFactory $applicationRedirectUriFactory,
         private readonly ApplicationScopeFactory $applicationScopeFactory,
+        private readonly PoolInterface $pool,
     ) {
         $this->setAclDependencies($user, null);
     }
@@ -345,11 +350,14 @@ class ApplicationFactory extends BaseFactory implements ClientRepositoryInterfac
     }
 
     /**
-     * Remove provided clientId and userId pair from link table
-     * @param $userId
-     * @param $clientId
+     * End a user's approval of an application. Its tokens are refused from now on, and stay refused when the user
+     * approves the application again, because they were issued before this revoke.
+     * @param string $clientId
+     * @param string $clientName
+     * @param int $userId
+     * @param string|null $reason
      */
-    public function revokeAuthorised($userId, $clientId): void
+    public function revokeAccess(string $clientId, string $clientName, int $userId, ?string $reason = null): void
     {
         $this->getStore()->update(
             'DELETE FROM `oauth_lkclientuser` WHERE clientId = :clientId AND userId = :userId',
@@ -358,5 +366,78 @@ class ApplicationFactory extends BaseFactory implements ClientRepositoryInterfac
                 'clientId' => $clientId
             ]
         );
+
+        try {
+            $this->getStore()->insert(
+                'INSERT INTO `oauth_client_user_revoked` (`clientId`, `userId`, `revokedAt`)
+                    VALUES (:clientId, :userId, :revokedAt)
+                    ON DUPLICATE KEY UPDATE `revokedAt` = :revokedAt',
+                [
+                    'clientId' => $clientId,
+                    'userId' => $userId,
+                    'revokedAt' => time(),
+                ]
+            );
+        } catch (\PDOException $e) {
+            if ((string)$e->getCode() !== self::NO_TABLE) {
+                throw $e;
+            }
+        }
+
+        // the token checks also refuse tokens while this client/user cache item is missing
+        $this->pool->getItem('C_' . $clientId . '/' . $userId)->clear();
+
+        $this->getLog()->audit(
+            'Auth',
+            0,
+            'Application access revoked',
+            array_filter([
+                'Application identifier ends with' => substr($clientId, -8),
+                'Application Name' => $clientName,
+                'Reason' => $reason,
+            ])
+        );
+    }
+
+    /**
+     * When the user's approval of the application was last revoked, as a unix timestamp, or null when it never was.
+     * @param string $clientId
+     * @param int|string $userId
+     * @return int|null
+     */
+    public function getRevokedAt(string $clientId, int|string $userId): ?int
+    {
+        try {
+            $results = $this->getStore()->select(
+                'SELECT `revokedAt` FROM `oauth_client_user_revoked` WHERE clientId = :clientId AND userId = :userId',
+                [
+                    'clientId' => $clientId,
+                    'userId' => $userId,
+                ]
+            );
+        } catch (\PDOException $e) {
+            if ((string)$e->getCode() === self::NO_TABLE) {
+                return null;
+            }
+            throw $e;
+        }
+
+        return count($results) > 0 ? (int)$results[0]['revokedAt'] : null;
+    }
+
+    /**
+     * Was a token issued before the user's approval of the application was last revoked?
+     * A token cached without its issue time was issued before revokes were recorded, so it counts as earlier.
+     * @param string $clientId
+     * @param int|string $userId
+     * @param int|null $issuedAt
+     * @return bool
+     */
+    public function isIssuedBeforeRevoke(string $clientId, int|string $userId, ?int $issuedAt): bool
+    {
+        $revokedAt = $this->getRevokedAt($clientId, $userId);
+
+        // times are whole seconds, so a token issued in the same second as the revoke is refused on purpose
+        return $revokedAt !== null && ($issuedAt === null || $issuedAt <= $revokedAt);
     }
 }

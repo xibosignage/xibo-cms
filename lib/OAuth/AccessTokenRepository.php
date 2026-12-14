@@ -117,6 +117,14 @@ class AccessTokenRepository implements AccessTokenRepositoryInterface
             return true;
         }
 
+        if ($this->applicationFactory->isIssuedBeforeRevoke(
+            $data['client'],
+            $data['userIdentifier'],
+            $data['issuedAt'] ?? null
+        )) {
+            return true;
+        }
+
         // if it is correctly cached, double check that it is still authorized at the request time
         // edge case being new access code requested with not yet expired code,
         // otherwise one of the previous conditions will be met.
@@ -147,7 +155,8 @@ class AccessTokenRepository implements AccessTokenRepositoryInterface
         $cache->set(
             [
                 'userIdentifier' => $accessTokenEntity->getUserIdentifier(),
-                'client' => $accessTokenEntity->getClient()->getIdentifier()
+                'client' => $accessTokenEntity->getClient()->getIdentifier(),
+                'issuedAt' => time(),
             ]
         );
         $cache->expiresAt($date);

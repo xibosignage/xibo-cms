@@ -27,6 +27,7 @@ namespace Xibo\OAuth;
 use League\OAuth2\Server\Entities\RefreshTokenEntityInterface;
 use League\OAuth2\Server\Repositories\RefreshTokenRepositoryInterface;
 use Stash\Interfaces\PoolInterface;
+use Xibo\Factory\ApplicationFactory;
 
 class RefreshTokenRepository implements RefreshTokenRepositoryInterface
 {
@@ -39,14 +40,22 @@ class RefreshTokenRepository implements RefreshTokenRepositoryInterface
      */
     private $pool;
 
+    private ApplicationFactory $applicationFactory;
+
     /**
-     * AccessTokenRepository constructor.
+     * RefreshTokenRepository constructor.
      * @param \Xibo\Service\LogServiceInterface $logger
+     * @param PoolInterface $pool
+     * @param ApplicationFactory $applicationFactory
      */
-    public function __construct(\Xibo\Service\LogServiceInterface $logger, PoolInterface $pool)
-    {
+    public function __construct(
+        \Xibo\Service\LogServiceInterface $logger,
+        PoolInterface $pool,
+        ApplicationFactory $applicationFactory
+    ) {
         $this->logger = $logger;
         $this->pool = $pool;
+        $this->applicationFactory = $applicationFactory;
     }
 
     /**
@@ -65,6 +74,9 @@ class RefreshTokenRepository implements RefreshTokenRepositoryInterface
         $cache->set(
             [
                 'accessToken' => $refreshTokenEntity->getAccessToken()->getIdentifier(),
+                'client' => $refreshTokenEntity->getAccessToken()->getClient()->getIdentifier(),
+                'userIdentifier' => $refreshTokenEntity->getAccessToken()->getUserIdentifier(),
+                'issuedAt' => time(),
             ]
         );
         $cache->expiresAt($date);
@@ -90,6 +102,22 @@ class RefreshTokenRepository implements RefreshTokenRepositoryInterface
 
         if ($cache->isMiss() || empty($refreshTokenData)) {
             return true;
+        }
+
+        // refresh tokens only come from an approval (auth code), so the approval must still exist, and must not
+        // have been revoked since the token was issued. tokens cached before the client and user were stored skip
+        // this and keep the check below.
+        if (isset($refreshTokenData['client'], $refreshTokenData['userIdentifier'])) {
+            $client = $refreshTokenData['client'];
+            $userId = $refreshTokenData['userIdentifier'];
+
+            if (!$this->applicationFactory->checkAuthorised($client, $userId)) {
+                return true;
+            }
+
+            if ($this->applicationFactory->isIssuedBeforeRevoke($client, $userId, $refreshTokenData['issuedAt'] ?? null)) {
+                return true;
+            }
         }
 
         // get access token cache by access token identifier

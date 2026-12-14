@@ -91,14 +91,25 @@ class ApiAuthentication implements Middleware
 
                 $server->enableGrantType(
                     new AuthCodeGrant(
-                        new \Xibo\OAuth\AuthCodeRepository($container->get('pool')),
-                        new \Xibo\OAuth\RefreshTokenRepository($logger, $container->get('pool')),
+                        new \Xibo\OAuth\AuthCodeRepository(
+                            $container->get('pool'),
+                            $container->get('applicationFactory')
+                        ),
+                        new \Xibo\OAuth\RefreshTokenRepository(
+                            $logger,
+                            $container->get('pool'),
+                            $container->get('applicationFactory')
+                        ),
                         new \DateInterval('PT10M')
                     ),
                     new \DateInterval('PT1H')
                 );
 
-                $server->enableGrantType(new RefreshTokenGrant(new RefreshTokenRepository($logger, $container->get('pool'))));
+                $server->enableGrantType(new RefreshTokenGrant(new RefreshTokenRepository(
+                    $logger,
+                    $container->get('pool'),
+                    $container->get('applicationFactory')
+                )));
 
                 return $server;
             } catch (\LogicException $exception) {

@@ -48,12 +48,17 @@ use Xibo\Service\MediaService;
 use Xibo\Support\Exception\AccessDeniedException;
 
 /**
- * A changed password ends the user's other sessions. The session making the change stays when it is the user's own.
+ * A changed password ends the user's other sessions and the access of every application they approved.
+ * The session making the change stays when it is the user's own.
  */
-class UserPasswordChangeSessionsTest extends TestCase
+class UserPasswordChangeAccessTest extends TestCase
 {
     private const USER_ID = 7;
     private const ADMIN_ID = 1;
+    private const APPLICATIONS = [
+        ['id' => 'first-application', 'name' => 'First'],
+        ['id' => 'second-application', 'name' => 'Second'],
+    ];
 
     public function testChangingMyPasswordInMyProfileEndsMyOtherSessions(): void
     {
@@ -112,11 +117,80 @@ class UserPasswordChangeSessionsTest extends TestCase
             ->with(self::USER_ID, session_id());
         $sessions->expects($this->never())->method('expireByUserId');
 
+        $this->forceChangePassword($sessions);
+    }
+
+    public function testChangingMyPasswordInMyProfileRevokesTheApplicationsIApproved(): void
+    {
+        $this->editProfile(
+            $this->createMock(SessionFactory::class),
+            ['newPassword' => 'new-password', 'retypeNewPassword' => 'new-password'],
+            $this->applicationsRevokedFor(self::USER_ID)
+        );
+    }
+
+    public function testSavingMyProfileWithoutANewPasswordKeepsMyApplications(): void
+    {
+        $this->editProfile($this->createMock(SessionFactory::class), [], $this->applicationsKept());
+    }
+
+    public function testASuperAdminSettingAUsersPasswordRevokesTheApplicationsTheyApproved(): void
+    {
+        $this->adminEdit(
+            $this->createMock(SessionFactory::class),
+            self::USER_ID,
+            'new-password',
+            $this->applicationsRevokedFor(self::USER_ID)
+        );
+    }
+
+    public function testASuperAdminEditingAUserWithoutAPasswordKeepsTheirApplications(): void
+    {
+        $this->adminEdit($this->createMock(SessionFactory::class), self::USER_ID, '', $this->applicationsKept());
+    }
+
+    public function testAForcedPasswordChangeRevokesTheApplicationsIApproved(): void
+    {
+        $this->forceChangePassword(
+            $this->createMock(SessionFactory::class),
+            $this->applicationsRevokedFor(self::USER_ID)
+        );
+    }
+
+    private function applicationsRevokedFor(int $userId): ApplicationFactory
+    {
+        $applications = $this->createMock(ApplicationFactory::class);
+        $applications->method('getAuthorisedByUserId')->with($userId)->willReturn(self::APPLICATIONS);
+
+        $expected = array_map(
+            fn ($application) => [$application['id'], $application['name'], $userId, 'Password changed'],
+            self::APPLICATIONS
+        );
+        $applications->expects($this->exactly(count($expected)))
+            ->method('revokeAccess')
+            ->willReturnCallback(function (...$arguments) use (&$expected) {
+                $this->assertSame(array_shift($expected), $arguments);
+            });
+
+        return $applications;
+    }
+
+    private function applicationsKept(): ApplicationFactory
+    {
+        $applications = $this->createMock(ApplicationFactory::class);
+        $applications->expects($this->never())->method('getAuthorisedByUserId');
+        $applications->expects($this->never())->method('revokeAccess');
+
+        return $applications;
+    }
+
+    private function forceChangePassword(SessionFactory $sessions, ?ApplicationFactory $applications = null): void
+    {
         $user = $this->user(self::USER_ID);
         $user->isPasswordChangeRequired = 1;
         $user->method('checkPassword')->willThrowException(new AccessDeniedException());
 
-        $this->controller($sessions, $user)->forceChangePassword(
+        $this->controller($sessions, $user, applications: $applications)->forceChangePassword(
             $this->request('PUT', '/user/password/forceChange', [
                 'newPassword' => 'new-password',
                 'retypeNewPassword' => 'new-password',
@@ -125,18 +199,25 @@ class UserPasswordChangeSessionsTest extends TestCase
         );
     }
 
-    private function editProfile(SessionFactory $sessions, array $params): void
-    {
+    private function editProfile(
+        SessionFactory $sessions,
+        array $params,
+        ?ApplicationFactory $applications = null
+    ): void {
         $params += ['password' => 'old-password', 'twoFactorTypeId' => 0];
 
-        $this->controller($sessions, $this->user(self::USER_ID))->editProfile(
+        $this->controller($sessions, $this->user(self::USER_ID), applications: $applications)->editProfile(
             $this->request('PUT', '/user/profile/edit', $params),
             $this->response()
         );
     }
 
-    private function adminEdit(SessionFactory $sessions, int $userId, string $password): void
-    {
+    private function adminEdit(
+        SessionFactory $sessions,
+        int $userId,
+        string $password,
+        ?ApplicationFactory $applications = null
+    ): void {
         $admin = $this->user(self::ADMIN_ID);
         $admin->userTypeId = 1;
         $admin->method('isSuperAdmin')->willReturn(true);
@@ -148,7 +229,7 @@ class UserPasswordChangeSessionsTest extends TestCase
         $userGroupFactory = $this->createMock(UserGroupFactory::class);
         $userGroupFactory->method('getHomepageByName')->willReturn(new Homepage('statusdashboard.view', null, '', ''));
 
-        $this->controller($sessions, $admin, $userFactory, $userGroupFactory)->edit(
+        $this->controller($sessions, $admin, $userFactory, $userGroupFactory, $applications)->edit(
             $this->request('PUT', '/user/' . $userId, [
                 'userName' => 'pwtest',
                 'homePageId' => 'statusdashboard.view',
@@ -174,7 +255,8 @@ class UserPasswordChangeSessionsTest extends TestCase
         SessionFactory $sessions,
         User $currentUser,
         ?UserFactory $userFactory = null,
-        ?UserGroupFactory $userGroupFactory = null
+        ?UserGroupFactory $userGroupFactory = null,
+        ?ApplicationFactory $applications = null
     ): UserController {
         $base = $this->createMock(BaseDependenciesService::class);
         $base->method('getUser')->willReturn($currentUser);
@@ -186,7 +268,7 @@ class UserPasswordChangeSessionsTest extends TestCase
             $this->createMock(UserTypeFactory::class),
             $userGroupFactory ?? $this->createMock(UserGroupFactory::class),
             $this->createMock(PermissionFactory::class),
-            $this->createMock(ApplicationFactory::class),
+            $applications ?? $this->createMock(ApplicationFactory::class),
             $sessions,
             $this->createMock(MediaService::class),
             $this->createMock(BrandServiceInterface::class)
