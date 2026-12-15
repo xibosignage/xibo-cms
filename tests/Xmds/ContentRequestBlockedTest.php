@@ -89,7 +89,7 @@ class ContentRequestBlockedTest extends TestCase
         $this->assertTrue($isContentAllowed);
     }
 
-    /** A dispatcher with a listener that blocks content, as the Pro licence listener does while walled. */
+    /** A dispatcher with a listener that blocks content, as an extension's listener might. */
     private function blockingDispatcher(): EventDispatcher
     {
         $dispatcher = new EventDispatcher();

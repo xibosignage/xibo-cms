@@ -34,7 +34,6 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 
 import type { ModalType } from '../DisplaysConfig';
 
@@ -61,11 +60,9 @@ import MoveModal from '@/components/ui/modals/MoveModal';
 import ScheduleEventModal from '@/components/ui/modals/ScheduleEventModal';
 import ShareModal from '@/components/ui/modals/ShareModal';
 import { AUTO_SUBMIT_FORMS } from '@/constants/autoSubmitForms';
-import { useUserContext } from '@/context/UserContext';
 import { fetchLicenceUsage } from '@/services/displaysApi';
 import type { MoveCmsData } from '@/services/displaysApi';
 import type { Display, DisplayCommandTarget } from '@/types/display';
-import { hasFeature } from '@/utils/permissions';
 import { mergeEntityTags } from '@/utils/tags';
 
 interface DisplayModalsProps {
@@ -143,8 +140,6 @@ export function DisplayModals({
 
   const isModalOpen = (name: string) => actions.activeModal === name;
   const display = selection.actionDisplay;
-  const { user } = useUserContext();
-  const canOpenBilling = hasFeature(user, 'billing.manage');
 
   // Authorising takes a display licence, so check that one is free before the operator confirms.
   const isAuthorising = isModalOpen('authorise') && display !== null && display.licensed !== 1;
@@ -311,14 +306,6 @@ export function DisplayModals({
             {licenceFull && licenceUsage && (
               <p className="text-center text-sm text-gray-600">
                 {t('Every display licence is in use ({{max}}).', { max: licenceUsage.maxLicensed })}
-                {canOpenBilling && (
-                  <>
-                    {' '}
-                    <Link to="/administration/billing" className="underline">
-                      {t('Add more licences in Billing')}
-                    </Link>
-                  </>
-                )}
               </p>
             )}
             <ActionError error={actions.actionError} />

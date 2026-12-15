@@ -42,10 +42,6 @@ vi.mock('@/context/UserContext', async () => {
   return { useUserContext: () => ({ user: mockUser, logout: vi.fn() }) };
 });
 vi.mock('@/hooks/useClock', () => ({ useClock: () => null }));
-// The user menu's Debug item reads the licence; this test doesn't need it, so the Debug item stays hidden.
-vi.mock('@/pages/Pro/Licence/licenceApi', () => ({
-  fetchLicence: vi.fn().mockResolvedValue({ debugTools: false }),
-}));
 vi.mock('@/hooks/useDismissOnIframeFocus', () => ({ useDismissOnIframeFocus: vi.fn() }));
 
 const renderUserMenu = () =>

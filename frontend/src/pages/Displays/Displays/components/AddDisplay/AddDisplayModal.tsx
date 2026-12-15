@@ -47,7 +47,6 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 
 import AddDisplayCloseConfirm, { type CloseConfirmKind } from './AddDisplayCloseConfirm';
 import AddDisplayModeChooser, { type ConnectMode } from './AddDisplayModeChooser';
@@ -213,7 +212,6 @@ export default function AddDisplayModal({
   // Naming and filing a display is an edit, which is a different permission from adding one.
   // The CMS only honours these fields from users who hold it.
   const canApplySettings = hasFeature(user, 'displays.modify');
-  const canOpenBilling = hasFeature(user, 'billing.manage');
 
   // Derived UI phases — show loading as soon as the user clicks Add (isPending)
   // and keep it while polling for the new display (submitted but not yet adopted).
@@ -1264,14 +1262,6 @@ export default function AddDisplayModal({
                     {licenceFull && (
                       <p className="text-xs text-gray-600">
                         {t('Every display licence is in use.')}
-                        {canOpenBilling && (
-                          <>
-                            {' '}
-                            <Link to="/administration/billing" className="underline">
-                              {t('Add more licences in Billing')}
-                            </Link>
-                          </>
-                        )}
                       </p>
                     )}
                   </div>

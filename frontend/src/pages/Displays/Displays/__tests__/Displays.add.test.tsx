@@ -85,7 +85,7 @@ const openAddModal = async (user: UserEvent) => {
 // Tests
 // =============================================================================
 
-// The Add Display wizard ships in every edition, so these cover what CE and Pro both see.
+// The Add Display wizard ships in CE, so these cover what every CMS sees.
 describe('Displays page - add display', () => {
   beforeEach(() => {
     testQueryClient.clear();

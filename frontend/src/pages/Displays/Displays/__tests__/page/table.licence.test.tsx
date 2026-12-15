@@ -31,7 +31,7 @@ import { buildDisplay } from '../fixtures/display';
 
 import type { Display } from '@/types/display';
 
-// The Commercial Licence column on Pro shows why the licensing server refused a display.
+// The Commercial Licence column shows why the licensing server refused a display.
 
 const t = ((key: string) => key) as unknown as TFunction;
 

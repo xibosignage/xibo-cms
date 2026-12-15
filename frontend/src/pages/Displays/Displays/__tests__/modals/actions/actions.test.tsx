@@ -35,8 +35,6 @@ import { UserProvider } from '@/context/UserContext';
 import { fetchLicenceUsage } from '@/services/displaysApi';
 import type * as DisplaysApiModule from '@/services/displaysApi';
 import { testQueryClient } from '@/setupTests';
-import { buildCurrentUser, PERSONAS } from '@/testUtils/personas';
-import type { User } from '@/types/user';
 
 // =============================================================================
 // Module mocks
@@ -93,14 +91,12 @@ const renderModals = ({
   actionDisplay = mockDisplay,
   bulkActionItems = [mockDisplay],
   handlers = {},
-  user = mockUser,
 }: {
   activeModal: ActiveModal;
   closeModal?: () => void;
   actionDisplay?: ReturnType<typeof buildDisplay> | null;
   bulkActionItems?: ReturnType<typeof buildDisplay>[];
   handlers?: Partial<React.ComponentProps<typeof DisplayModals>['handlers']>;
-  user?: User;
 }) => {
   const defaultHandlers: React.ComponentProps<typeof DisplayModals>['handlers'] = {
     confirmDelete: vi.fn(),
@@ -130,7 +126,7 @@ const renderModals = ({
   return render(
     <MemoryRouter>
       <QueryClientProvider client={testQueryClient}>
-        <UserProvider initialUser={user}>
+        <UserProvider initialUser={mockUser}>
           <DisplayModals
             actions={{
               activeModal,
@@ -178,7 +174,7 @@ describe('DisplayModals — inline action modals', () => {
   // ---------------------------------------------------------------------------
   // Authorise modal — every display licence in use
   // ---------------------------------------------------------------------------
-  test('authorise modal with every licence in use links to Billing and disables confirm', async () => {
+  test('authorise modal with every licence in use disables confirm', async () => {
     vi.mocked(fetchLicenceUsage).mockResolvedValue({
       maxLicensed: 3,
       currentlyLicensed: 3,
@@ -187,32 +183,7 @@ describe('DisplayModals — inline action modals', () => {
     renderModals({ activeModal: 'authorise', actionDisplay: buildDisplay({ licensed: 0 }) });
 
     expect(await screen.findByText(/every display licence is in use \(3\)/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Add more licences in Billing' })).toHaveAttribute(
-      'href',
-      '/administration/billing',
-    );
     expect(screen.getByRole('button', { name: /yes, authorise/i })).toBeDisabled();
-  });
-
-  test('authorise modal hides the Billing link from users without Billing access', async () => {
-    vi.mocked(fetchLicenceUsage).mockResolvedValue({
-      maxLicensed: 3,
-      currentlyLicensed: 3,
-      available: 0,
-    });
-    const noBilling = buildCurrentUser(PERSONAS.user, {
-      features: { 'displays.view': true, 'displays.modify': true },
-    });
-    renderModals({
-      activeModal: 'authorise',
-      actionDisplay: buildDisplay({ licensed: 0 }),
-      user: noBilling,
-    });
-
-    expect(await screen.findByText(/every display licence is in use \(3\)/i)).toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: 'Add more licences in Billing' }),
-    ).not.toBeInTheDocument();
   });
 
   test('authorise modal with a free licence keeps confirm enabled', async () => {

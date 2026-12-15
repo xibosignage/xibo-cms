@@ -166,10 +166,6 @@ describe('Add Display wizard', () => {
     const authorise = screen.getByRole('switch', { name: 'Authorise automatically' });
     expect(authorise).toBeDisabled();
     expect(authorise).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByRole('link', { name: 'Add more licences in Billing' })).toHaveAttribute(
-      'href',
-      '/administration/billing',
-    );
   });
 
   // A licence with no displays: 0 is a real limit, not unlimited.

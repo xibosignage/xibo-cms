@@ -109,9 +109,9 @@ export interface Display {
   orientation: string | null;
   resolution: string | null;
   commercialLicence: number;
-  /** Pro: why the licensing server last refused the display, when it has not reported a valid licence. */
+  /** Why the licensing server last refused the display, when it has not reported a valid licence. */
   licenceRefusal?: string;
-  /** Pro: licenceRefusal for the user. */
+  /** licenceRefusal, worded for the user. */
   licenceRefusalDescription?: string;
   teamViewerSerial: string | null;
   webkeySerial: string | null;

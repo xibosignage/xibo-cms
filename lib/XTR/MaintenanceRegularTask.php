@@ -189,7 +189,8 @@ class MaintenanceRegularTask implements TaskInterface
     /**
      * Licence Slot Validation: when more displays are authorised than the limit allows, un-authorises the least
      * recently seen, of any client type, until the rest fit. Every display takes a licence slot, whoever issues it.
-     * Pro also checks this when Windows and Linux displays connect, so it still applies with this task off.
+     * An XmdsRegisterDisplayEvent listener can also enforce the limit when a display connects, so it can still apply
+     * with this task off.
      */
     private function licenceSlotValidation()
     {
