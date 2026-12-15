@@ -32,12 +32,17 @@ use Phinx\Wrapper\TextWrapper;
  */
 class Environment
 {
-    public static $WEBSITE_VERSION_NAME = '4.5.6';
     public static $XMDS_VERSION = '7';
     public static $XLF_VERSION = 4;
     public static $VERSION_REQUIRED = '8.1.0';
     public static $VERSION_UNSUPPORTED = '9.0';
     public static $PLAYER_SUPPORT = 300;
+
+    /**
+     * @var string no longer kept up to date, kept so custom modules that read it don't fail
+     * @deprecated use getVersion() instead, this will be removed in a later release
+     */
+    public static $WEBSITE_VERSION_NAME = '4.5.6';
 
     /** @var null cache migration status for the whole request */
     private static $migrationStatus = null;
@@ -118,28 +123,63 @@ class Environment
      * Get the CMS version
      * Channel builds stamp their minted calendar version into PROJECT_ROOT/version
      * (see Dockerfile), which also travels with the release archive. Any other
-     * build (dev, PR, CI) has no such file and reports $WEBSITE_VERSION_NAME.
+     * build (dev, PR, CI, git checkout) has no such file and reports the checked
+     * out git branch, or "dev" when that can't be read either.
      * @return string
      */
     public static function getVersion(): string
     {
         if (self::$version === null) {
-            self::$version = self::readVersionFile(PROJECT_ROOT . '/version');
+            self::$version = self::readVersionFile(PROJECT_ROOT . '/version')
+                ?? self::readGitHead(PROJECT_ROOT . '/.git')
+                ?? 'dev';
         }
 
         return self::$version;
     }
 
     /**
-     * Read a version file, falling back to $WEBSITE_VERSION_NAME if it is missing or empty
-     * @param string $path
+     * Get the stamped release version, or "dev" when there isn't one
+     * Unlike getVersion() this never reports the git branch, so it's safe to send outside the install.
      * @return string
      */
-    public static function readVersionFile(string $path): string
+    public static function getReleaseVersion(): string
+    {
+        return self::readVersionFile(PROJECT_ROOT . '/version') ?? 'dev';
+    }
+
+    /**
+     * Read a version file
+     * @param string $path
+     * @return string|null the version, or null if the file is missing or empty
+     */
+    public static function readVersionFile(string $path): ?string
     {
         $version = is_file($path) ? trim((string)file_get_contents($path)) : '';
 
-        return $version !== '' ? $version : self::$WEBSITE_VERSION_NAME;
+        return $version !== '' ? $version : null;
+    }
+
+    /**
+     * Read the checked out branch from a git folder's HEAD file, without calling git
+     * A worktree's .git is a file, not a folder, and isn't read.
+     * @param string $gitDir
+     * @return string|null the branch, the short SHA when detached, or null if it can't be read
+     */
+    public static function readGitHead(string $gitDir): ?string
+    {
+        $path = $gitDir . '/HEAD';
+        $head = is_dir($gitDir) && is_file($path) ? trim((string)file_get_contents($path)) : '';
+
+        if (preg_match('#^ref: refs/heads/(.+)$#', $head, $matches)) {
+            return $matches[1];
+        }
+
+        if (preg_match('/^[0-9a-f]{40,64}$/i', $head)) {
+            return substr($head, 0, 7);
+        }
+
+        return null;
     }
 
     /**

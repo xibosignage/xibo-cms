@@ -77,7 +77,7 @@ class AnonymousUsageTask implements TaskInterface
         // Collect the data and report it.
         $data = [
             'id' => $key,
-            'version' => Environment::getVersion(),
+            'version' => Environment::getReleaseVersion(),
             'accountId' => defined('ACCOUNT_ID') ? constant('ACCOUNT_ID') : null,
         ];
 

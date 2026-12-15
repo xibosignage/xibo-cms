@@ -270,7 +270,7 @@ RUN echo $GIT_COMMIT > /var/www/cms/commit.sha
 
 # CMS version (calendar version, e.g. 2026.09.01), passed in by release builds.
 # Left unset for any other build, in which case no file is written and the CMS
-# falls back to Environment::$WEBSITE_VERSION_NAME.
+# reports "dev" (Environment::getVersion(); the image has no .git to read a branch from).
 ARG CMS_VERSION
 RUN if [ -n "$CMS_VERSION" ]; then echo "$CMS_VERSION" > /var/www/cms/version; fi
 

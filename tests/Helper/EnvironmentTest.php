@@ -31,15 +31,28 @@ class EnvironmentTest extends TestCase
 {
     private string $path;
 
+    private string $gitDir;
+
     protected function setUp(): void
     {
         $this->path = tempnam(sys_get_temp_dir(), 'xibo-version-');
+        $this->gitDir = sys_get_temp_dir() . '/xibo-git-' . uniqid();
     }
 
     protected function tearDown(): void
     {
         if (is_file($this->path)) {
             unlink($this->path);
+        }
+
+        if (is_file($this->gitDir . '/HEAD')) {
+            unlink($this->gitDir . '/HEAD');
+        }
+
+        if (is_dir($this->gitDir)) {
+            rmdir($this->gitDir);
+        } elseif (is_file($this->gitDir)) {
+            unlink($this->gitDir);
         }
     }
 
@@ -51,22 +64,62 @@ class EnvironmentTest extends TestCase
         $this->assertSame('2026.09.01', Environment::readVersionFile($this->path));
     }
 
-    public function testMissingFileFallsBackToVersionName()
+    public function testMissingFileHasNoVersion()
     {
         unlink($this->path);
 
-        $this->assertSame(Environment::$WEBSITE_VERSION_NAME, Environment::readVersionFile($this->path));
+        $this->assertNull(Environment::readVersionFile($this->path));
     }
 
-    public function testEmptyFileFallsBackToVersionName()
+    public function testEmptyFileHasNoVersion()
     {
         file_put_contents($this->path, "  \n");
 
-        $this->assertSame(Environment::$WEBSITE_VERSION_NAME, Environment::readVersionFile($this->path));
+        $this->assertNull(Environment::readVersionFile($this->path));
     }
 
-    public function testDirectoryFallsBackToVersionName()
+    public function testDirectoryHasNoVersion()
     {
-        $this->assertSame(Environment::$WEBSITE_VERSION_NAME, Environment::readVersionFile(sys_get_temp_dir()));
+        $this->assertNull(Environment::readVersionFile(sys_get_temp_dir()));
+    }
+
+    public function testReadsBranch()
+    {
+        $this->writeHead("ref: refs/heads/feature/version-branch\n");
+
+        $this->assertSame('feature/version-branch', Environment::readGitHead($this->gitDir));
+    }
+
+    public function testDetachedHeadReadsShortSha()
+    {
+        $this->writeHead("dde0868ae1b2c3d4e5f60718293a4b5c6d7e8f90\n");
+
+        $this->assertSame('dde0868', Environment::readGitHead($this->gitDir));
+    }
+
+    public function testUnknownHeadHasNoBranch()
+    {
+        $this->writeHead("ref: refs/remotes/origin/main\n");
+
+        $this->assertNull(Environment::readGitHead($this->gitDir));
+    }
+
+    public function testWorktreeHasNoBranch()
+    {
+        // A worktree's .git is a file pointing at the main repository.
+        file_put_contents($this->gitDir, "gitdir: /src/xibo/.git/worktrees/other\n");
+
+        $this->assertNull(Environment::readGitHead($this->gitDir));
+    }
+
+    public function testMissingGitHasNoBranch()
+    {
+        $this->assertNull(Environment::readGitHead($this->gitDir));
+    }
+
+    private function writeHead(string $head): void
+    {
+        mkdir($this->gitDir);
+        file_put_contents($this->gitDir . '/HEAD', $head);
     }
 }

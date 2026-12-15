@@ -27,8 +27,6 @@
 **Other requirements:**
 
 - MySQL 8.0+
-- Composer 2.x
-- Node.js 12+ and npm (for building frontend assets)
 - Apache with `mod_rewrite` (`.htaccess` is provided), or Nginx
 
 **Recommended PHP configuration** (`php.ini`):
@@ -42,12 +40,15 @@ allow_url_fopen = On
 
 ## 1. Get the code
 
-```bash
-git clone https://github.com/xibosignage/xibo-cms.git xibo-cms
-cd xibo-cms
+Download `xibo-cms-<version>.zip` (or `.tar.gz`) from the
+[latest release](https://github.com/xibosignage/xibo-cms/releases/latest) and unpack it. The archive already contains
+the PHP dependencies and the built frontend, so there is nothing to build. Don't use a `git clone`: it has neither, and
+it doesn't report a release version.
 
-composer install --no-dev
-npm install && npm run publish
+```bash
+unzip xibo-cms-<version>.zip
+mv xibo-cms-<version> xibo-cms
+cd xibo-cms
 ```
 
 ## 2. Create writable directories
@@ -59,13 +60,13 @@ Choose a library path **outside** the web root. The web root is the `web/` subdi
 mkdir -p /var/lib/xibo/library/fonts
 chmod 755 /var/lib/xibo/library
 
-# Application cache (inside repo, outside web root)
-mkdir cache
+# Application cache (inside the CMS folder, outside web root)
+mkdir -p cache
 chmod 755 cache
 
 # Brand images (logos, favicon, app icons), served at /brand/ (step 8)
 mkdir -p /var/lib/xibo/library/brand
-cp -rn docker/brand/. /var/lib/xibo/library/brand/
+cp -rn brand/. /var/lib/xibo/library/brand/
 ```
 
 ## 3. Create the MySQL database
@@ -153,7 +154,7 @@ Valid PHP timezone identifiers are listed at https://www.php.net/manual/en/timez
 
 ## 8. Configure the web server
 
-Point the document root at the `web/` subdirectory, not the repository root.
+Point the document root at the `web/` subdirectory, not the CMS folder itself.
 
 ### Apache
 
@@ -249,7 +250,10 @@ Navigate to your configured domain and log in with the admin credentials setup i
 
 ## Upgrading
 
-1. Pull or unpack the new release over the existing files.
-2. Run `composer install --no-dev` and `npm run publish` to update dependencies and assets.
-3. Run `vendor/bin/phinx migrate -c phinx.php` to apply database migrations.
-4. Clear the application cache: `rm -rf cache/*`
+1. Download the new release's `xibo-cms-<version>.zip` and copy its files over the existing install. The archive
+   unpacks into its own `xibo-cms-<version>/` folder, so run this from the folder that holds `xibo-cms/`:
+   ```bash
+   unzip xibo-cms-<version>.zip && cp -a xibo-cms-<version>/. xibo-cms/
+   ```
+2. Run `vendor/bin/phinx migrate -c phinx.php` to apply database migrations.
+3. Clear the application cache: `rm -rf cache/*`
