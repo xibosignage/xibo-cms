@@ -675,6 +675,33 @@ function androidMeta(t: TFunction, common: FieldMetaMap): FieldMetaMap {
   };
 }
 
+/**
+ * The Action Bar fields for player types with only the Hide and Timed modes
+ * (webOS, Tizen and the Electron player on Linux and Windows). Android has its
+ * own copy with Run Intent.
+ */
+function actionBarMeta(t: TFunction): FieldMetaMap {
+  return {
+    actionBarMode: {
+      label: t('Action Bar Mode'),
+      tab: 'advanced',
+      helpText: t('How should the action bar behave?'),
+      inputType: 'dropdown',
+      options: [
+        { value: '0', label: t('Hide') },
+        { value: '1', label: t('Timed') },
+      ],
+    },
+    actionBarDisplayDuration: {
+      label: t('Action Bar Display Duration'),
+      tab: 'advanced',
+      helpText: t('How long should the Action Bar be shown for, in seconds?'),
+      inputType: 'number',
+      min: 0,
+    },
+  };
+}
+
 function windowsMeta(t: TFunction, common: FieldMetaMap): FieldMetaMap {
   return {
     powerpointEnabled: {
@@ -786,6 +813,7 @@ function windowsMeta(t: TFunction, common: FieldMetaMap): FieldMetaMap {
     expireModifiedLayouts: common.expireModifiedLayouts!,
     maxConcurrentDownloads: common.maxConcurrentDownloads!,
     shellCommandAllowList: common.shellCommandAllowList!,
+    ...actionBarMeta(t),
     screenShotRequestInterval: common.screenShotRequestInterval!,
     screenShotSize: common.screenShotSize!,
     maxLogFileUploads: common.maxLogFileUploads!,
@@ -916,23 +944,7 @@ function lgSsspMeta(t: TFunction, clientType: 'lg' | 'sssp', common: FieldMetaMa
       ),
       inputType: 'datepicker',
     },
-    actionBarMode: {
-      label: t('Action Bar Mode'),
-      tab: 'advanced',
-      helpText: t('How should the action bar behave?'),
-      inputType: 'dropdown',
-      options: [
-        { value: '0', label: t('Hide') },
-        { value: '1', label: t('Timed') },
-      ],
-    },
-    actionBarDisplayDuration: {
-      label: t('Action Bar Display Duration'),
-      tab: 'advanced',
-      helpText: t('How long should the Action Bar be shown for, in seconds?'),
-      inputType: 'number',
-      min: 0,
-    },
+    ...actionBarMeta(t),
     // Legacy has these two common Advanced fields between Action Bar Display
     // Duration and Screen Shot Size below.
     sendCurrentLayoutAsStatusUpdate: common.sendCurrentLayoutAsStatusUpdate!,
@@ -1128,6 +1140,17 @@ function linuxMeta(t: TFunction, common: FieldMetaMap): FieldMetaMap {
       helpText: t('The top pixel position the display window should be sized from.'),
       inputType: 'number',
     },
+    // ---- Advanced tab ----
+    // The Action Bar fields go after the shell command allow list, as on
+    // Windows, so the common Advanced fields that follow it are re-declared
+    // after them to keep that order.
+    ...actionBarMeta(t),
+    screenShotRequestInterval: common.screenShotRequestInterval!,
+    screenShotSize: common.screenShotSize!,
+    maxLogFileUploads: common.maxLogFileUploads!,
+    embeddedServerPort: common.embeddedServerPort!,
+    embeddedServerAllowWan: common.embeddedServerAllowWan!,
+    preventSleep: common.preventSleep!,
   };
 }
 

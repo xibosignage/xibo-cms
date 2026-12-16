@@ -1330,6 +1330,40 @@ trait DisplayProfileConfigFields
             );
         }
 
+        if ($sanitizedParams->hasParam('actionBarMode')) {
+            $this->handleChangedSettings(
+                'actionBarMode',
+                ($ownConfig)
+                    ? $displayProfile->getSetting('actionBarMode')
+                    : $display->getSetting('actionBarMode'),
+                $sanitizedParams->getInt('actionBarMode'),
+                $changedSettings
+            );
+            $displayProfile->setSetting(
+                'actionBarMode',
+                $sanitizedParams->getInt('actionBarMode'),
+                $ownConfig,
+                $config
+            );
+        }
+
+        if ($sanitizedParams->hasParam('actionBarDisplayDuration')) {
+            $this->handleChangedSettings(
+                'actionBarDisplayDuration',
+                ($ownConfig)
+                    ? $displayProfile->getSetting('actionBarDisplayDuration')
+                    : $display->getSetting('actionBarDisplayDuration'),
+                $sanitizedParams->getInt('actionBarDisplayDuration'),
+                $changedSettings
+            );
+            $displayProfile->setSetting(
+                'actionBarDisplayDuration',
+                $sanitizedParams->getInt('actionBarDisplayDuration'),
+                $ownConfig,
+                $config
+            );
+        }
+
         if ($sanitizedParams->hasParam('sendCurrentLayoutAsStatusUpdate')) {
             $this->handleChangedSettings(
                 'sendCurrentLayoutAsStatusUpdate',
@@ -1789,6 +1823,40 @@ trait DisplayProfileConfigFields
             $displayProfile->setSetting(
                 'shellCommandAllowList',
                 $sanitizedParams->getString('shellCommandAllowList'),
+                $ownConfig,
+                $config
+            );
+        }
+
+        if ($sanitizedParams->hasParam('actionBarMode')) {
+            $this->handleChangedSettings(
+                'actionBarMode',
+                ($ownConfig)
+                    ? $displayProfile->getSetting('actionBarMode')
+                    : $display->getSetting('actionBarMode'),
+                $sanitizedParams->getInt('actionBarMode'),
+                $changedSettings
+            );
+            $displayProfile->setSetting(
+                'actionBarMode',
+                $sanitizedParams->getInt('actionBarMode'),
+                $ownConfig,
+                $config
+            );
+        }
+
+        if ($sanitizedParams->hasParam('actionBarDisplayDuration')) {
+            $this->handleChangedSettings(
+                'actionBarDisplayDuration',
+                ($ownConfig)
+                    ? $displayProfile->getSetting('actionBarDisplayDuration')
+                    : $display->getSetting('actionBarDisplayDuration'),
+                $sanitizedParams->getInt('actionBarDisplayDuration'),
+                $changedSettings
+            );
+            $displayProfile->setSetting(
+                'actionBarDisplayDuration',
+                $sanitizedParams->getInt('actionBarDisplayDuration'),
                 $ownConfig,
                 $config
             );

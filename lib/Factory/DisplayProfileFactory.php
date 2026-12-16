@@ -178,6 +178,8 @@ class DisplayProfileFactory extends BaseFactory
                 ['name' => 'expireModifiedLayouts', 'default' => 0, 'type' => 'checkbox'],
                 ['name' => 'maxConcurrentDownloads', 'default' => 2, 'type' => 'int'],
                 ['name' => 'shellCommandAllowList', 'default' => '', 'type' => 'string'],
+                ['name' => 'actionBarMode', 'default' => 1, 'type' => 'int'],
+                ['name' => 'actionBarDisplayDuration', 'default' => 5, 'type' => 'int'],
                 ['name' => 'sendCurrentLayoutAsStatusUpdate', 'default' => 0, 'type' => 'checkbox'],
                 ['name' => 'screenShotRequestInterval', 'default' => 0, 'type' => 'int'],
                 [
@@ -279,6 +281,8 @@ class DisplayProfileFactory extends BaseFactory
                 ['name' => 'expireModifiedLayouts', 'default' => 0, 'type' => 'checkbox'],
                 ['name' => 'maxConcurrentDownloads', 'default' => 2],
                 ['name' => 'shellCommandAllowList', 'default' => ''],
+                ['name' => 'actionBarMode', 'default' => 1],
+                ['name' => 'actionBarDisplayDuration', 'default' => 5],
                 ['name' => 'sendCurrentLayoutAsStatusUpdate', 'default' => 0, 'type' => 'checkbox'],
                 ['name' => 'screenShotRequestInterval', 'default' => 0],
                 [
