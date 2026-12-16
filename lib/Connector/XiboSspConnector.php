@@ -53,6 +53,9 @@ class XiboSspConnector implements ConnectorInterface
     /** @var \Xibo\Factory\DisplayFactory */
     private $displayFactory;
 
+    /** @var \Xibo\Factory\ConnectorFactory|null */
+    protected $connectorFactory = null;
+
     /**
      * @param \Psr\Container\ContainerInterface $container
      * @return \Xibo\Connector\ConnectorInterface
@@ -60,6 +63,7 @@ class XiboSspConnector implements ConnectorInterface
     public function setFactories(ContainerInterface $container): ConnectorInterface
     {
         $this->displayFactory = $container->get('displayFactory');
+        $this->connectorFactory = $container->get('connectorFactory');
         return $this;
     }
 
@@ -138,8 +142,13 @@ class XiboSspConnector implements ConnectorInterface
     public function processSettingsForm(SanitizerInterface $params, array $settings): array
     {
         $existingApiKey = $this->getSetting('apiKey');
-        if (!$this->isProviderSetting('apiKey')) {
-            $settings['apiKey'] = $params->getString('apiKey');
+
+        // A provider API key can't be changed in the form, and isn't saved with the connector settings.
+        if ($this->isProviderSetting('apiKey')) {
+            $apiKey = $existingApiKey;
+        } else {
+            $apiKey = $params->getString('apiKey');
+            $settings['apiKey'] = $apiKey;
         }
 
         $existingCmsUrl = $this->getSetting('cmsUrl');
@@ -155,13 +164,13 @@ class XiboSspConnector implements ConnectorInterface
         }
 
         // If our API key was empty, then do not set partners.
-        if (empty($existingApiKey) || empty($settings['apiKey'])) {
+        if (empty($existingApiKey) || empty($apiKey)) {
             return $settings;
         }
 
         // Set partners.
         $partners = [];
-        $available = $this->getAvailablePartners(true, $settings['apiKey']);
+        $available = $this->getAvailablePartners(true, $apiKey);
 
         // Pull in expected fields.
         foreach ($available as $partnerId => $partner) {
@@ -199,23 +208,23 @@ class XiboSspConnector implements ConnectorInterface
         }
 
         // Update API config.
-        $this->setPartners($settings['apiKey'], $partners);
+        $this->setPartners($apiKey, $partners);
 
         try {
             // If the API key has changed during this request, clear out displays on the old API key
-            if ($existingApiKey !== $settings['apiKey']) {
+            if ($existingApiKey !== $apiKey) {
                 // Clear all displays for this CMS on the existing key
                 $this->setDisplays($existingApiKey, $existingCmsUrl, [], $settings);
             } else if (!empty($existingCmsUrl) && $existingCmsUrl !== $settings['cmsUrl']) {
                 // Clear all displays for this CMS on the existing key
-                $this->setDisplays($settings['apiKey'], $existingCmsUrl, [], $settings);
+                $this->setDisplays($apiKey, $existingCmsUrl, [], $settings);
             }
         } catch (\Exception $e) {
             $this->getLogger()->error('Failed to set displays '. $e->getMessage());
         }
 
         // Add displays on the new API key (maintenance also does this, but do it now).
-        $this->setDisplays($settings['apiKey'], $settings['cmsUrl'], $partners, $settings);
+        $this->setDisplays($apiKey, $settings['cmsUrl'], $partners, $settings);
 
         return $settings;
     }
@@ -497,6 +506,97 @@ class XiboSspConnector implements ConnectorInterface
     }
 
     /**
+     * Moves this CMS from the previous API key to the current one. The partners are copied when the current key has
+     * none yet, this CMS's displays are cleared on the previous key, and the previous key is removed from the saved
+     * settings.
+     * @throws \Xibo\Support\Exception\GeneralException
+     * @throws \Xibo\Support\Exception\NotFoundException
+     */
+    private function movePartnersFromPreviousApiKey(): void
+    {
+        $previousApiKey = $this->getSetting('previousApiKey');
+        $apiKey = $this->getSetting('apiKey');
+        if (empty($previousApiKey) || empty($apiKey) || $previousApiKey === $apiKey) {
+            return;
+        }
+
+        // The current key must be accepted, or the move waits for the next run.
+        $currentPartners = $this->readPartners($apiKey);
+        if ($currentPartners === null) {
+            return;
+        }
+
+        // A previous key the SSP service refuses has nothing to move.
+        $previousPartners = $this->readPartners($previousApiKey);
+        if ($previousPartners !== null) {
+            // Partners saved with the current key are kept.
+            if (count($currentPartners) <= 0 && count($previousPartners) > 0) {
+                $this->getLogger()->info(
+                    'SSP connector: copying ' . count($previousPartners) . ' partners to the current API key'
+                );
+                $this->setPartners($apiKey, $previousPartners);
+            }
+
+            // The previous key can be shared with other CMSs, so only this CMS's displays are cleared.
+            $this->setDisplays($previousApiKey, $this->getSetting('cmsUrl', ''), [], $this->settings);
+        }
+
+        $this->forgetSavedApiKey();
+
+        // Read the partners again, from the current API key.
+        $this->partners = null;
+    }
+
+    /**
+     * Reads the partners saved on the SSP service for an API key. Returns null when the key is refused.
+     * @throws \Xibo\Support\Exception\GeneralException
+     */
+    private function readPartners(string $apiKey): ?array
+    {
+        try {
+            $response = $this->getClient()->get($this->getServiceUrl() . '/configure', [
+                'headers' => [
+                    'X-API-KEY' => $apiKey,
+                ],
+                'timeout' => 10,
+                'http_errors' => false,
+            ]);
+        } catch (\Exception $e) {
+            $this->getLogger()->error('readPartners: e = ' . $e->getMessage());
+            throw new GeneralException(__('Cannot contact SSP service, please try again shortly.'));
+        }
+
+        $status = $response->getStatusCode();
+        if ($status === 401 || $status === 403) {
+            return null;
+        }
+        if ($status !== 200) {
+            throw new GeneralException(__('Cannot contact SSP service, please try again shortly.'));
+        }
+
+        $json = json_decode($response->getBody()->getContents(), true);
+        $partners = is_array($json) ? ($json['partners'] ?? []) : [];
+        return is_array($partners) ? $partners : [];
+    }
+
+    /**
+     * Removes the API key from this connector's saved settings.
+     */
+    private function forgetSavedApiKey(): void
+    {
+        if ($this->connectorFactory === null) {
+            return;
+        }
+
+        foreach ($this->connectorFactory->getByClassName('\\' . XiboSspConnector::class) as $connector) {
+            if (is_array($connector->settings) && array_key_exists('apiKey', $connector->settings)) {
+                unset($connector->settings['apiKey']);
+                $connector->save();
+            }
+        }
+    }
+
+    /**
      * Get the service url, either from settings or a default
      * @return string
      */
@@ -601,6 +701,12 @@ class XiboSspConnector implements ConnectorInterface
     public function onRegularMaintenance(MaintenanceRegularEvent $event)
     {
         $this->getLogger()->debug('onRegularMaintenance');
+
+        try {
+            $this->movePartnersFromPreviousApiKey();
+        } catch (\Exception $exception) {
+            $this->getLogger()->error('SSP connector: previous API key move failed. e=' . $exception->getMessage());
+        }
 
         try {
             $this->getAvailablePartners();

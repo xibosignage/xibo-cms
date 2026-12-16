@@ -104,7 +104,8 @@ export default function DashboardConnectorForm({
   const [error, setError] = useState<string | null>(null);
 
   // Gate on the SAVED api key, not the form value, the server uses the stored key
-  const savedApiKey = Boolean(settings.apiKey);
+  // A provider api key isn't sent to the browser, but the server has it.
+  const savedApiKey = Boolean(settings.apiKey) || Boolean(apiKeyField?.providerOnly);
 
   const {
     data: servicesResponse,

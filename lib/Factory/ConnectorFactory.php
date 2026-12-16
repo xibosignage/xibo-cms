@@ -69,11 +69,13 @@ class ConnectorFactory extends BaseFactory
             );
         }
 
+        $providerSettings = $this->config->getConnectorSettings($out->getSourceName());
+
         return $out
             ->setFactories($this->container)
             ->useLogger($this->getLog()->getLoggerInterface())
             ->useSettings($connector->settings)
-            ->useSettings($this->config->getConnectorSettings($out->getSourceName()), true)
+            ->useSettings($providerSettings, true)
             ->useHttpOptions($this->config->getGuzzleProxy())
             ->useJwtService($this->jwtService)
             ->usePlayerActionService($this->playerActionService)

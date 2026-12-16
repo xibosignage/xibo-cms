@@ -35,6 +35,7 @@
             <directory suffix="Test.php">tests/Factory/</directory>
             <directory suffix="Test.php">tests/Controller/</directory>
             <directory suffix="Test.php">tests/Migration/</directory>
+            <directory suffix="Test.php">tests/Connector/</directory>
             <directory suffix="Test.php">tests/OAuth/</directory>
         </testsuite>
         <testsuite name="Xibo Helper Test Suite">

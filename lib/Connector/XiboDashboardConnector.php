@@ -150,18 +150,22 @@ class XiboDashboardConnector implements ConnectorInterface
 
     public function processSettingsForm(SanitizerInterface $params, array $settings): array
     {
-        // Remember the old service URL
+        // Remember the old API key
         $existingApiKey = $this->getSetting('apiKey');
 
-        if (!$this->isProviderSetting('apiKey')) {
-            $settings['apiKey'] = $params->getString('apiKey');
+        // A provider API key can't be changed in the form, and isn't saved with the connector settings.
+        if ($this->isProviderSetting('apiKey')) {
+            $apiKey = $existingApiKey;
+        } else {
+            $apiKey = $params->getString('apiKey');
+            $settings['apiKey'] = $apiKey;
         }
 
         // What if the user changes their API key?
         // Handle existing credentials
-        if ($existingApiKey !== $settings['apiKey']) {
+        if ($existingApiKey !== $apiKey) {
             // Test the new API key.
-            $services = $this->getAvailableServices(true, $settings['apiKey']);
+            $services = $this->getAvailableServices(true, $apiKey);
             if (!is_array($services)) {
                 throw new InvalidArgumentException($services);
             }
@@ -191,7 +195,7 @@ class XiboDashboardConnector implements ConnectorInterface
 
         $this->getLogger()->debug('Processing credentials');
 
-        foreach ($this->getAvailableServices(false, $settings['apiKey']) as $service) {
+        foreach ($this->getAvailableServices(false, $apiKey) as $service) {
             // Pull in the parameters for this service.
             $id = $params->getString($service['type'] . '_id');
             $isMarkedForRemoval = $params->getCheckbox($service['type'] . '_remove') == 1;

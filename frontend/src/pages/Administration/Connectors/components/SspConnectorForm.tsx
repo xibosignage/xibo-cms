@@ -112,7 +112,7 @@ export default function SspConnectorForm({
   const cmsUrlField = fields.find((f) => f.name === 'cmsUrl');
   const apiKeyProviderOnly = apiKeyField?.providerOnly ?? false;
   const cmsUrlProviderOnly = cmsUrlField?.providerOnly ?? false;
-  const savedApiKey = Boolean(settings.apiKey);
+  const savedApiKey = Boolean(settings.apiKey) || apiKeyProviderOnly;
 
   const [activeTab, setActiveTab] = useState('general');
   const [formValues, setFormValues] = useState<Record<string, string>>(() => ({
