@@ -82,7 +82,7 @@ body.editor-opened .xibo-logo-container {
 .container-designer {
     // height: calc(100vh - 90px);
     // Change height for now
-    height: calc(100vh - 50px);
+    height: calc(100vh - 50px - #{$authed-banner-height});
 }
 
 .main-panel, .playlist-panel {
@@ -317,7 +317,7 @@ body.editor-opened #content-wrapper .page-content>.row {
     .back-button-playlist {
         position: fixed;
         left: 6px;
-        top: 4px;
+        top: calc(4px + #{$authed-banner-height});
     }
 
     .back-button {
@@ -2086,7 +2086,7 @@ body.editor-opened #content-wrapper .page-content>.row {
 
 /* Loading Container */
 #layout-editor .loading-container {
-    height: calc(100vh - 50px);
+    height: calc(100vh - 50px - #{$authed-banner-height});
     width: 100%;
     position: absolute;
 

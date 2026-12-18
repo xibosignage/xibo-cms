@@ -52,7 +52,7 @@
         align-items: center;
         height: $toolbar-header-height;
         gap: 8px;
-        top: 0;
+        top: $authed-banner-height;
         left: 6px;
     }
 
@@ -136,7 +136,7 @@
         margin: 0;
         padding: 0;
         position: fixed;
-        top: 0;
+        top: $authed-banner-height;
         right: 132px;
 
         #layoutJumpListContainer {

@@ -1219,10 +1219,10 @@
 /* Playlist Editor side bar */
 .editor-toolbar.editor-side-bar-playlist-editor nav {
     position: fixed;
-    top: 50px;
+    top: calc(50px + #{$authed-banner-height});
     left: 0;
     bottom: 0;
-    height: calc(100% - 50px);
+    height: calc(100% - 50px - #{$authed-banner-height});
 
     .navbar-submenu > a.option-container {
         text-align: center;

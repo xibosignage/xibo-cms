@@ -54,6 +54,16 @@ interface EditorContent {
 const READY_TIMEOUT_MS = 8000;
 const READY_POLL_MS = 80;
 
+function getBannerHeight(doc: Document): number {
+  const probe = doc.createElement('div');
+  probe.style.cssText =
+    'position:absolute;visibility:hidden;height:var(--authed-banner-height, 0px)';
+  doc.body.appendChild(probe);
+  const height = probe.offsetHeight;
+  probe.remove();
+  return height;
+}
+
 function leaveEditor(
   navigate: NavigateFunction,
   returnPath: string | undefined,
@@ -92,6 +102,7 @@ export default function EditorHost({
   const [fullscreen, setFullscreen] = useState(false);
   const [content, setContent] = useState<EditorContent>({ id, name: contentName });
   const [helpSlot, setHelpSlot] = useState<HelpSlot | null>(null);
+  const [bannerHeight, setBannerHeight] = useState(0);
   const showChrome = chrome === 'full' || (chrome === 'helpOnly' && helpSlot !== null);
 
   const helpSource = content.name
@@ -163,6 +174,10 @@ export default function EditorHost({
           onEditorNavigate?.(newId);
         }
       }
+
+      if (frame.contentDocument?.body) {
+        setBannerHeight(getBannerHeight(frame.contentDocument));
+      }
     } catch {
       // Ignore
     }
@@ -215,7 +230,7 @@ export default function EditorHost({
 
       {!loading && showChrome && !fullscreen && (
         <HelpSourceContext.Provider value={helpSource}>
-          <EditorChrome helpSlot={chrome === 'helpOnly' ? helpSlot : null} />
+          <EditorChrome helpSlot={chrome === 'helpOnly' ? helpSlot : null} top={bannerHeight} />
         </HelpSourceContext.Provider>
       )}
 

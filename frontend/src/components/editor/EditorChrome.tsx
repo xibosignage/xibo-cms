@@ -33,9 +33,10 @@ export interface HelpSlot {
 
 interface EditorChromeProps {
   helpSlot?: HelpSlot | null;
+  top?: number;
 }
 
-export default function EditorChrome({ helpSlot }: EditorChromeProps) {
+export default function EditorChrome({ helpSlot, top = 0 }: EditorChromeProps) {
   if (helpSlot) {
     return (
       <div
@@ -48,7 +49,7 @@ export default function EditorChrome({ helpSlot }: EditorChromeProps) {
   }
 
   return (
-    <div className="absolute top-0 right-2.5 z-20 flex h-12.5 items-center gap-1">
+    <div className="absolute right-2.5 z-20 flex h-12.5 items-center gap-1" style={{ top }}>
       <div className="flex h-9.5 w-9.5 items-center justify-center">
         <HelpIconMenu />
       </div>

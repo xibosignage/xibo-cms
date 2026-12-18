@@ -56,6 +56,8 @@ $timeline-step-height: 22px;
 // CSS
 .editor-modal {
     display: block;
+    top: $authed-banner-height;
+    height: calc(100% - #{$authed-banner-height});
     z-index: $playlist-editor-z-index-background;
     overflow: auto;
     @include set-transparent-color(background, $xibo-color-neutral-900, 0.6);
@@ -66,7 +68,7 @@ $timeline-step-height: 22px;
         position: fixed;
         text-transform: uppercase;
         left: 0;
-        top: 0;
+        top: $authed-banner-height;
         z-index: 1;
         background-color: $xibo-color-neutral-0;
         height: 50px;
@@ -332,8 +334,9 @@ $timeline-step-height: 22px;
 
     .properties-panel-playlist-editor {
         position: fixed;
-        top: 0;
+        top: $authed-banner-height;
         right: 0;
+        height: calc(100% - #{$authed-banner-height});
     }
 
     .playlist-editor-container {
