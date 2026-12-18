@@ -25,18 +25,15 @@ import { fetchConnectorProxy, fetchConnectors } from '@/services/connectorApi';
 
 const SSP_CONNECTOR_CLASS = 'XiboSspConnector';
 
+// One row per display, per partner, per day. scheduledAt is the day, at midnight UTC.
 export interface SspActivityRow {
-  scheduledAt: string | null;
-  campaignId: string | null;
-  displayId: number | null;
-  isPlayed: boolean;
-  isErrored: boolean;
+  scheduledAt: string;
+  displayId: number;
+  partnerId: string;
+  requests: number;
+  misses: number;
   impressions: number;
-  impressionDate: string | null;
-  impressionActual: number;
   errors: number;
-  errorDate: string | null;
-  errorCode: string | null;
 }
 
 export interface SspActivityResponse {
@@ -48,7 +45,7 @@ export interface SspActivityResponse {
 
 export interface SspActivityRequest {
   connectorId: number;
-  displayId: number;
+  displayId?: number;
   partnerId?: string;
   activityFromDt?: string;
   activityToDt?: string;
@@ -59,7 +56,9 @@ export type SspPartnersResponse = Record<string, { name: string }>;
 
 export async function resolveSspConnectorId(signal?: AbortSignal): Promise<number | null> {
   const connectors = await fetchConnectors(signal);
-  const ssp = connectors.find((c) => c.className.endsWith(SSP_CONNECTOR_CLASS));
+  const ssp = connectors.find(
+    (c) => c.className.endsWith(SSP_CONNECTOR_CLASS) && Number(c.isEnabled) === 1,
+  );
   return ssp?.connectorId ?? null;
 }
 

@@ -41,84 +41,69 @@ import SelectDropdown from '@/components/ui/forms/SelectDropdown';
 import { DataTable } from '@/components/ui/table/DataTable';
 import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { sortRows } from '@/pages/Reporting/Reports/shared/utils/sortRows';
-import type { SspActivityRow } from '@/services/sspActivityApi';
-import type { DateLike } from '@/utils/date';
+import type { SspActivityRow, SspPartnersResponse } from '@/services/sspActivityApi';
+import { formatCmsDate } from '@/utils/date';
 
-type DateFormatter = (value: DateLike) => string;
-type BoolRenderer = (value: boolean) => string;
+type DayFormatter = (value: string | null) => string;
+type PartnerNameResolver = (partnerId: string | null) => string;
 
 const REPORT_PAGE_SIZE = 10;
 const SUMMARY_ROW_PX = 44;
 const SUMMARY_TABLE_CHROME_PX = 132;
 
+const getTotalColumns = <T extends SspSummaryRow | SspActivityRow>(
+  t: TFunction,
+): ColumnDef<T>[] => [
+  { accessorKey: 'requests', header: t('Requests'), size: 120 },
+  { accessorKey: 'impressions', header: t('Impressions'), size: 120 },
+  { accessorKey: 'misses', header: t('Misses'), size: 120 },
+  { accessorKey: 'errors', header: t('Errors'), size: 120 },
+];
+
 const getDetailedColumns = (
   t: TFunction,
-  fmtDt: DateFormatter,
-  yesNo: BoolRenderer,
+  fmtDay: DayFormatter,
+  partnerName: PartnerNameResolver,
 ): ColumnDef<SspActivityRow>[] => [
   {
     accessorKey: 'scheduledAt',
-    header: t('Scheduled At'),
-    cell: (c) => fmtDt(c.getValue<string | null>()),
-    size: 200,
+    header: t('Date'),
+    cell: (c) => fmtDay(c.getValue<string>()),
+    size: 140,
   },
-  { accessorKey: 'campaignId', header: t('Campaign'), size: 140 },
   { accessorKey: 'displayId', header: t('Display ID'), size: 110 },
   {
-    accessorKey: 'isPlayed',
-    header: t('Played?'),
-    size: 100,
-    cell: (c) => yesNo(c.getValue<boolean>()),
+    accessorKey: 'partnerId',
+    header: t('Partner'),
+    cell: (c) => partnerName(c.getValue<string>()),
+    size: 160,
   },
-  {
-    accessorKey: 'isErrored',
-    header: t('Errored?'),
-    size: 100,
-    cell: (c) => yesNo(c.getValue<boolean>()),
-  },
-  { accessorKey: 'impressions', header: t('Impressions'), size: 120 },
-  {
-    accessorKey: 'impressionDate',
-    header: t('Impression Date'),
-    cell: (c) => fmtDt(c.getValue<string | null>()),
-    size: 200,
-  },
-  { accessorKey: 'impressionActual', header: t('Impression Actual'), size: 200 },
-  { accessorKey: 'errors', header: t('Errors'), size: 90 },
-  {
-    accessorKey: 'errorDate',
-    header: t('Error Date'),
-    cell: (c) => fmtDt(c.getValue<string | null>()),
-    size: 200,
-  },
-  { accessorKey: 'errorCode', header: t('Error Code'), size: 140 },
+  ...getTotalColumns<SspActivityRow>(t),
 ];
 
 const getSummaryColumns = (
   t: TFunction,
   groupBy: SspSummaryGroupBy,
+  fmtDay: DayFormatter,
+  partnerName: PartnerNameResolver,
 ): ColumnDef<SspSummaryRow>[] => {
-  const columns: ColumnDef<SspSummaryRow>[] = [];
+  const groupColumn: Record<SspSummaryGroupBy, ColumnDef<SspSummaryRow>> = {
+    day: {
+      accessorKey: 'scheduledAt',
+      header: t('Date'),
+      cell: (c) => fmtDay(c.getValue<string | null>()),
+      size: 140,
+    },
+    display: { accessorKey: 'displayId', header: t('Display ID'), size: 110 },
+    partner: {
+      accessorKey: 'partnerId',
+      header: t('Partner'),
+      cell: (c) => partnerName(c.getValue<string | null>()),
+      size: 160,
+    },
+  };
 
-  if (groupBy !== 'errorCode') {
-    columns.push({ accessorKey: 'date', header: t('Date'), size: 120 });
-    columns.push({ accessorKey: 'time', header: t('Hour'), size: 90 });
-  }
-
-  columns.push(
-    { accessorKey: 'campaignId', header: t('Campaign'), size: 140 },
-    { accessorKey: 'playCount', header: t('Play Count'), size: 120 },
-    { accessorKey: 'errorCount', header: t('Error Count'), size: 120 },
-    { accessorKey: 'missesCount', header: t('Misses Count'), size: 120 },
-    { accessorKey: 'impressions', header: t('Impressions'), size: 120 },
-    { accessorKey: 'impressionActual', header: t('Impression Actual'), size: 200 },
-  );
-
-  if (groupBy !== 'hour') {
-    columns.push({ accessorKey: 'errorCode', header: t('Error Code'), size: 140 });
-  }
-
-  return columns;
+  return [groupColumn[groupBy], ...getTotalColumns<SspSummaryRow>(t)];
 };
 
 function ReportDataTable<T>({
@@ -169,6 +154,7 @@ type ResultTab = 'summary' | 'detailed';
 
 interface SspActivityResultsProps {
   rows: SspActivityRow[];
+  partners: SspPartnersResponse;
   isFetching: boolean;
   isError: boolean;
   errorMessage?: string | null;
@@ -177,24 +163,28 @@ interface SspActivityResultsProps {
 
 export default function SspActivityResults({
   rows,
+  partners,
   isFetching,
   isError,
   errorMessage,
   onRefresh,
 }: SspActivityResultsProps) {
   const { t } = useTranslation();
-  const { formatDateTime } = useDateFormatter();
+  const { dateFormat, locale } = useDateFormatter();
 
   const [tab, setTab] = useState<ResultTab>('summary');
-  const [groupBy, setGroupBy] = useState<SspSummaryGroupBy>('hour');
+  const [groupBy, setGroupBy] = useState<SspSummaryGroupBy>('day');
 
-  const fmtDt: DateFormatter = (value) => (value ? formatDateTime(value) : '');
-  const yesNo: BoolRenderer = (value) => (value ? t('Yes') : t('No'));
+  // The exchange stamps each day at midnight UTC, so show that UTC day, not the CMS timezone's.
+  const fmtDay: DayFormatter = (value) =>
+    formatCmsDate(value, { format: dateFormat, timeZone: 'UTC', locale });
+  const partnerName: PartnerNameResolver = (partnerId) =>
+    (partnerId && partners[partnerId]?.name) || partnerId || '';
 
-  const summary = aggregateSummary(rows, groupBy, fmtDt);
+  const summary = aggregateSummary(rows, groupBy);
 
-  const detailedColumns = getDetailedColumns(t, fmtDt, yesNo);
-  const summaryColumns = getSummaryColumns(t, groupBy);
+  const detailedColumns = getDetailedColumns(t, fmtDay, partnerName);
+  const summaryColumns = getSummaryColumns(t, groupBy, fmtDay, partnerName);
 
   const visibleSummaryRows = Math.min(summary.rows.length, REPORT_PAGE_SIZE) || 1;
   const summaryTableHeight = SUMMARY_TABLE_CHROME_PX + visibleSummaryRows * SUMMARY_ROW_PX;
@@ -297,7 +287,9 @@ export default function SspActivityResults({
             columns={detailedColumns}
             rows={rows}
             loading={isFetching}
-            getRowId={(row, index) => `${row.displayId}-${row.scheduledAt}-${index}`}
+            getRowId={(row, index) =>
+              `${row.scheduledAt}-${row.displayId}-${row.partnerId}-${index}`
+            }
           />
         )}
       </div>

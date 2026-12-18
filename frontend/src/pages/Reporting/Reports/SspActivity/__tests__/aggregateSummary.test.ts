@@ -32,145 +32,83 @@ import { aggregateSummary } from '../SspActivityConfig';
 
 import { setTimezone } from '@/testUtils/timezone';
 
-const fmt = (value: unknown) => `date:${String(value)}`;
 const originalTz = process.env.TZ;
 
 describe('aggregateSummary', () => {
+  // Behind UTC, so a day bucketed on the browser's clock would move to the day before.
   beforeAll(() => {
-    process.env.TZ = 'UTC';
+    process.env.TZ = 'America/New_York';
   });
   afterAll(() => {
     setTimezone(originalTz);
   });
 
-  test('groups by hour, by error code, or by both', () => {
+  test('groups by UTC day, by display, or by partner', () => {
     const rows = [
-      buildSspRow({ scheduledAt: '2027-01-01T09:15:00Z', errorCode: 'E1' }),
-      buildSspRow({ scheduledAt: '2027-01-01T09:45:00Z', errorCode: 'E2' }),
-      buildSspRow({ scheduledAt: '2027-01-01T10:05:00Z', errorCode: 'E1' }),
+      buildSspRow({ scheduledAt: '2027-01-01T00:00:00+00:00', displayId: 2, partnerId: 'b' }),
+      buildSspRow({ scheduledAt: '2027-01-01T00:00:00+00:00', displayId: 10, partnerId: 'a' }),
+      buildSspRow({ scheduledAt: '2027-01-02T00:00:00+00:00', displayId: 2, partnerId: 'a' }),
     ];
 
-    expect(aggregateSummary(rows, 'hour', fmt).rows.map((r) => r.key)).toEqual([
-      '2027-01-01 09:00',
-      '2027-01-01 10:00',
+    expect(aggregateSummary(rows, 'day').rows.map((r) => r.key)).toEqual([
+      '2027-01-01',
+      '2027-01-02',
     ]);
-    expect(aggregateSummary(rows, 'errorCode', fmt).rows.map((r) => r.key)).toEqual(['E1', 'E2']);
-    expect(aggregateSummary(rows, 'hourerrorcode', fmt).rows.map((r) => r.key)).toEqual([
-      '2027-01-01 09:00 - E1',
-      '2027-01-01 09:00 - E2',
-      '2027-01-01 10:00 - E1',
-    ]);
+    expect(aggregateSummary(rows, 'display').rows.map((r) => r.key)).toEqual(['2', '10']);
+    expect(aggregateSummary(rows, 'partner').rows.map((r) => r.key)).toEqual(['a', 'b']);
   });
 
-  // A miss is a row that neither played nor errored.
-  test('counts plays and misses, and sums errors and impressions', () => {
+  test("sums the exchange's totals instead of counting rows", () => {
     const rows = [
-      buildSspRow({
-        isPlayed: true,
-        isErrored: false,
-        errors: 0,
-        impressions: 2,
-        impressionActual: 2,
-      }),
-      buildSspRow({
-        isPlayed: false,
-        isErrored: true,
-        errors: 3,
-        impressions: 0,
-        impressionActual: 0,
-      }),
-      buildSspRow({
-        isPlayed: false,
-        isErrored: false,
-        errors: 0,
-        impressions: 1,
-        impressionActual: 1,
-      }),
+      buildSspRow({ requests: 10, misses: 2, impressions: 7, errors: 1 }),
+      buildSspRow({ partnerId: 'partnerB', requests: 4, misses: 4, impressions: 0, errors: 0 }),
     ];
 
-    const [group] = aggregateSummary(rows, 'hour', fmt).rows;
+    const [group] = aggregateSummary(rows, 'day').rows;
 
     expect(group).toEqual(
-      expect.objectContaining({
-        playCount: 1,
-        errorCount: 3,
-        missesCount: 1,
-        impressions: 3,
-        impressionActual: 3,
-      }),
+      expect.objectContaining({ requests: 14, misses: 6, impressions: 7, errors: 1 }),
     );
   });
 
-  test('groups are ordered by their key, with undated rows first', () => {
-    const rows = [
-      buildSspRow({ scheduledAt: '2027-01-01T10:05:00Z' }),
-      buildSspRow({ scheduledAt: null }),
-      buildSspRow({ scheduledAt: '2027-01-01T09:15:00Z' }),
-    ];
+  test('a group keeps only the field it is grouped by', () => {
+    const row = buildSspRow({ displayId: 3, partnerId: 'partnerA' });
 
-    const { rows: groups } = aggregateSummary(rows, 'hour', fmt);
-
-    expect(groups.map((g) => g.key)).toEqual(['', '2027-01-01 09:00', '2027-01-01 10:00']);
-    expect(groups[0]).toEqual(expect.objectContaining({ date: '', time: '' }));
+    expect(aggregateSummary([row], 'day').rows[0]).toEqual(
+      expect.objectContaining({ scheduledAt: row.scheduledAt, displayId: null, partnerId: null }),
+    );
+    expect(aggregateSummary([row], 'display').rows[0]).toEqual(
+      expect.objectContaining({ scheduledAt: null, displayId: 3, partnerId: null }),
+    );
+    expect(aggregateSummary([row], 'partner').rows[0]).toEqual(
+      expect.objectContaining({ scheduledAt: null, displayId: null, partnerId: 'partnerA' }),
+    );
   });
 
   test('totals add up across groups', () => {
     const rows = [
-      buildSspRow({ scheduledAt: '2027-01-01T09:15:00Z', isPlayed: true, impressions: 2 }),
+      buildSspRow({ scheduledAt: '2027-01-01T00:00:00+00:00' }),
       buildSspRow({
-        scheduledAt: '2027-01-01T10:15:00Z',
-        isPlayed: false,
-        isErrored: true,
-        errors: 2,
+        scheduledAt: '2027-01-02T00:00:00+00:00',
+        requests: 4,
+        misses: 4,
         impressions: 0,
-        impressionActual: 0,
-      }),
-      buildSspRow({
-        scheduledAt: '2027-01-01T11:15:00Z',
-        isPlayed: false,
-        isErrored: false,
-        impressions: 0,
-        impressionActual: 0,
+        errors: 0,
       }),
     ];
 
-    expect(aggregateSummary(rows, 'hour', fmt).stats).toEqual({
-      totalPlayCount: 1,
-      totalErrorCount: 2,
-      totalMissCount: 1,
-      totalImpressions: 2,
-      impressionActual: 2,
+    expect(aggregateSummary(rows, 'day').stats).toEqual({
+      totalRequests: 14,
+      totalMisses: 6,
+      totalImpressions: 7,
+      totalErrors: 1,
     });
   });
 
-  test("a group's date, hour, campaign and error code come from its last row", () => {
-    const rows = [
-      buildSspRow({ scheduledAt: '2027-01-01T09:15:00Z', campaignId: 'first', errorCode: 'E1' }),
-      buildSspRow({ scheduledAt: '2027-01-01T09:45:00Z', campaignId: 'last', errorCode: 'E2' }),
-    ];
-
-    const [group] = aggregateSummary(rows, 'hour', fmt).rows;
-
-    expect(group).toEqual(
-      expect.objectContaining({
-        campaignId: 'last',
-        errorCode: 'E2',
-        date: 'date:2027-01-01T09:45:00Z',
-        time: '09:00',
-      }),
-    );
-  });
-
   test('no rows give no groups and zero totals', () => {
-    expect(aggregateSummary([], 'hour', fmt)).toEqual({
+    expect(aggregateSummary([], 'day')).toEqual({
       rows: [],
-      stats: {
-        totalErrorCount: 0,
-        totalPlayCount: 0,
-        totalMissCount: 0,
-        totalImpressions: 0,
-        impressionActual: 0,
-      },
+      stats: { totalRequests: 0, totalMisses: 0, totalImpressions: 0, totalErrors: 0 },
     });
   });
 });

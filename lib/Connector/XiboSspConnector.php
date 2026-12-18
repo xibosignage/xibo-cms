@@ -612,17 +612,21 @@ class XiboSspConnector implements ConnectorInterface
      */
     public function activity(SanitizerInterface $params): array
     {
-        $fromDt = $params->getDate('activityFromDt', [
-            'default' => Carbon::now()->startOfHour()
-        ]);
+        $fromDt = $params->getDate('activityFromDt', ['default' => Carbon::now()]);
+        $toDt = $params->getDate('activityToDt', ['default' => $fromDt]);
 
-        // copy() so the default doesn't mutate $fromDt
-        $toDt = $params->getDate('activityToDt', [
-            'default' => $fromDt->copy()->addHour()
-        ]);
+        // The exchange keeps one row per UTC day, stamped at midnight UTC, and returns the days from fromDt up to
+        // but not including toDt. Send whole UTC days so the last day chosen is included.
+        $query = [
+            'cmsUrl' => $this->getSetting('cmsUrl'),
+            'fromDt' => Carbon::parse($fromDt->format('Y-m-d'), 'UTC')->toAtomString(),
+            'toDt' => Carbon::parse($toDt->format('Y-m-d'), 'UTC')->addDay()->toAtomString(),
+            'campaignId' => $params->getString('partnerId'),
+        ];
 
-        if ($params->getInt('displayId') == null) {
-            throw new GeneralException(__('Display ID is required'));
+        $displayId = $params->getInt('displayId');
+        if ($displayId !== null) {
+            $query['displayId'] = $displayId;
         }
 
         // Call the api (override the timeout)
@@ -632,13 +636,7 @@ class XiboSspConnector implements ConnectorInterface
                 'headers' => [
                     'X-API-KEY' => $this->getSetting('apiKey'),
                 ],
-                'query' => [
-                    'cmsUrl' => $this->getSetting('cmsUrl'),
-                    'fromDt' => $fromDt->toAtomString(),
-                    'toDt' => $toDt->toAtomString(),
-                    'displayId' => $params->getInt('displayId'),
-                    'campaignId' => $params->getString('partnerId'),
-                ],
+                'query' => $query,
             ]);
 
             $body = json_decode($response->getBody()->getContents(), true);

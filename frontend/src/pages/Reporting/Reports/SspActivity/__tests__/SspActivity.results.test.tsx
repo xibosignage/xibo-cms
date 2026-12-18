@@ -41,6 +41,7 @@ import {
   applyButton,
   pickOption,
   renderReportPage,
+  superAdmin,
 } from '../../__tests__/helpers/renderReportPage';
 import { setupOptionServiceMocks } from '../../__tests__/mocks/optionServices';
 import SspActivity from '../SspActivity';
@@ -49,7 +50,6 @@ import { fetchConnectors } from '@/services/connectorApi';
 import { fetchSspActivity, fetchSspPartners } from '@/services/sspActivityApi';
 import type { SspActivityResponse } from '@/services/sspActivityApi';
 import { testQueryClient } from '@/setupTests';
-import { knownFailure } from '@/testUtils/knownFailure';
 import { setTimezone } from '@/testUtils/timezone';
 import type { Connector } from '@/types/connector';
 
@@ -169,21 +169,17 @@ const renderPage = () =>
 
 const runReport = async (user: UserEvent) => {
   await screen.findByRole('button', { name: /^apply$/i });
-  await pickOption(user, /^display$/i, 'Lobby Screen');
   await user.click(applyButton());
   await screen.findByRole('button', { name: 'Detailed' });
 };
 
 const headings = () => screen.getAllByRole('columnheader').map((th) => th.textContent);
 
-// Twelve rows, one per hour, so the grouped summary has two pages.
-const TWELVE_HOURS: SspActivityResponse = {
+// Twelve rows, one per day, so the grouped summary has two pages.
+const TWELVE_DAYS: SspActivityResponse = {
   success: true,
   data: Array.from({ length: 12 }, (_, i) =>
-    buildSspRow({
-      scheduledAt: `2027-01-01T${String(i).padStart(2, '0')}:15:00Z`,
-      errorCode: 'E1',
-    }),
+    buildSspRow({ scheduledAt: `2027-01-${String(i + 1).padStart(2, '0')}T00:00:00+00:00` }),
   ),
 };
 
@@ -212,98 +208,106 @@ describe('SSP Activity - results', () => {
     setupOptionServiceMocks();
   });
 
-  test('Summary is the default view, grouped by hour', async () => {
+  test("Summary is the default view, grouped by day with the exchange's totals", async () => {
     const user = userEvent.setup({ delay: null });
     renderPage();
     await runReport(user);
 
-    expect(screen.getByRole('combobox', { name: /^filter options$/i })).toHaveTextContent('Hour');
-    expect(headings()).toEqual([
-      'Date',
-      'Hour',
-      'Campaign',
-      'Play Count',
-      'Error Count',
-      'Misses Count',
-      'Impressions',
-      'Impression Actual',
-    ]);
-    expect(screen.getByRole('cell', { name: '09:00' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: /^filter options$/i })).toHaveTextContent('Day');
+    expect(headings()).toEqual(['Date', 'Requests', 'Impressions', 'Misses', 'Errors']);
+    const [row] = screen.getAllByRole('row').slice(1);
+    expect(
+      within(row!)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual(['2027-01-01', '14', '7', '6', '1']);
   });
 
-  test('Detailed lists every row with Yes/No for played and errored', async () => {
+  test('Detailed lists every row with its partner name and totals', async () => {
     const user = userEvent.setup({ delay: null });
     renderPage();
     await runReport(user);
 
     await user.click(screen.getByRole('button', { name: 'Detailed' }));
 
-    expect(headings()).toEqual(
-      expect.arrayContaining(['Scheduled At', 'Played?', 'Errored?', 'Error Code']),
-    );
+    expect(headings()).toEqual([
+      'Date',
+      'Display ID',
+      'Partner',
+      'Requests',
+      'Impressions',
+      'Misses',
+      'Errors',
+    ]);
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2);
-    expect(within(rows[1]!).getByRole('cell', { name: 'E42' })).toBeInTheDocument();
-    expect(within(rows[0]!).getAllByRole('cell', { name: 'Yes' })).toHaveLength(1);
+    expect(within(rows[0]!).getByRole('cell', { name: 'Partner A' })).toBeInTheDocument();
+    expect(within(rows[1]!).getByRole('cell', { name: 'Partner B' })).toBeInTheDocument();
   });
 
-  test('grouping by error code swaps the date columns for the error code', async () => {
+  test('grouping by partner swaps the date column for the partner', async () => {
     const user = userEvent.setup({ delay: null });
     renderPage();
     await runReport(user);
 
-    await pickOption(user, /^filter options$/i, 'Error Code');
+    await pickOption(user, /^filter options$/i, 'Partner');
 
-    await waitFor(() => expect(headings()).not.toContain('Hour'));
-    expect(headings()).toContain('Error Code');
-    expect(screen.getByRole('cell', { name: 'E42' })).toBeInTheDocument();
+    await waitFor(() => expect(headings()).not.toContain('Date'));
+    expect(headings()[0]).toBe('Partner');
+    expect(screen.getByRole('cell', { name: 'Partner B' })).toBeInTheDocument();
   });
 
   // The summary table is rebuilt per grouping, so it starts again from the first page.
   test('changing the grouping returns the summary to page 1', async () => {
     const user = userEvent.setup({ delay: null });
-    serveSsp(TWELVE_HOURS);
+    serveSsp(TWELVE_DAYS);
     renderPage();
     await runReport(user);
     await user.click(screen.getByRole('button', { name: /next/i }));
-    await screen.findByRole('cell', { name: '10:00' });
+    await screen.findByRole('cell', { name: '2027-01-11' });
 
-    await pickOption(user, /^filter options$/i, 'Hour and Error Code');
+    await pickOption(user, /^filter options$/i, 'Partner');
+    await pickOption(user, /^filter options$/i, 'Day');
 
-    await screen.findByRole('cell', { name: '00:00' });
-    expect(screen.queryByRole('cell', { name: '10:00' })).not.toBeInTheDocument();
+    await screen.findByRole('cell', { name: '2027-01-01' });
+    expect(screen.queryByRole('cell', { name: '2027-01-11' })).not.toBeInTheDocument();
   }, 30_000); // ~8.1 s locally under load; 15 s is too tight on a 2-vCPU runner
 
-  test('the chart shows plays, errors and misses as percentages', async () => {
+  test('the chart shows impressions, errors and misses as percentages', async () => {
     const user = userEvent.setup({ delay: null });
     renderPage();
     await runReport(user);
 
     expect(screen.getByRole('heading', { name: 'Summary Chart' })).toBeInTheDocument();
-    expect(screen.getByText('slice Plays 50')).toBeInTheDocument();
-    expect(screen.getByText('slice Errors 50')).toBeInTheDocument();
-    expect(screen.getByText('slice Misses 0')).toBeInTheDocument();
+    expect(screen.getByText('slice Impressions 50')).toBeInTheDocument();
+    expect(screen.getByText('slice Errors 7.14')).toBeInTheDocument();
+    expect(screen.getByText('slice Misses 42.86')).toBeInTheDocument();
   });
 
-  test('with no plays, errors or misses every share is 0', async () => {
+  test('with no impressions, errors or misses every share is 0', async () => {
     const user = userEvent.setup({ delay: null });
     serveSsp({
       success: true,
-      data: [buildSspRow({ isPlayed: false, isErrored: true, errors: 0 })],
+      data: [buildSspRow({ requests: 3, misses: 0, impressions: 0, errors: 0 })],
     });
     renderPage();
     await runReport(user);
 
-    expect(screen.getByText('slice Plays 0')).toBeInTheDocument();
+    expect(screen.getByText('slice Impressions 0')).toBeInTheDocument();
     expect(screen.getByText('slice Errors 0')).toBeInTheDocument();
     expect(screen.getByText('slice Misses 0')).toBeInTheDocument();
   });
 });
 
-describe('SSP Activity - results (browser 13 hours ahead of the CMS)', () => {
+describe('SSP Activity - results (CMS 5 hours behind UTC)', () => {
+  const behindUtc = {
+    ...superAdmin,
+    settings: { ...superAdmin.settings, defaultTimezone: 'America/New_York' },
+  } as typeof superAdmin;
+
   beforeAll(() => {
     stubIntersectionObserver();
-    process.env.TZ = 'Pacific/Auckland'; // UTC+13 in January; the CMS (superAdmin) is UTC
+    process.env.TZ = 'Pacific/Auckland';
   });
   afterAll(() => {
     setTimezone(originalTz);
@@ -319,23 +323,16 @@ describe('SSP Activity - results (browser 13 hours ahead of the CMS)', () => {
     setupOptionServiceMocks();
   });
 
-  // Guard: if the TZ switch ever stops working, the pin below passes vacuously.
-  test('the environment really is running 13 hours ahead of the CMS', () => {
-    expect(new Date('2027-01-01T00:00:00Z').getTimezoneOffset()).toBe(-13 * 60);
-  });
+  test('a day stays on its UTC day, not the day before in the CMS timezone', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderReportPage(SspActivity, {
+      route: '/reporting/ssp-activity',
+      settingsKey: 'ssp_activity_report_page',
+      user: behindUtc,
+    });
+    await runReport(user);
 
-  // Known issue 10: xibosignage/xibo#4102 (hours bucketed on the browser's clock)
-  describe('Pinned until https://github.com/xibosignage/xibo/issues/4102 is fixed', () => {
-    knownFailure(
-      'an activity at 09:15 in the CMS is summarised under 09:00',
-      async () => {
-        const user = userEvent.setup({ delay: null });
-        renderPage();
-        await runReport(user);
-        // Control: the summary rendered its hour column.
-        expect(headings()).toContain('Hour');
-      },
-      () => expect(screen.getByRole('cell', { name: '09:00' })).toBeInTheDocument(),
-    );
+    expect(screen.getByRole('cell', { name: '2027-01-01' })).toBeInTheDocument();
+    expect(screen.queryByRole('cell', { name: '2026-12-31' })).not.toBeInTheDocument();
   });
 });

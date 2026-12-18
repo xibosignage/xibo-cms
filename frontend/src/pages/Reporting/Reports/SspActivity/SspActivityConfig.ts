@@ -21,8 +21,9 @@
  * Xibo Signage Ltd. See https://xibosignage.com/terms
  */
 
+import { DateTime } from 'luxon';
+
 import type { SspActivityRow } from '@/services/sspActivityApi';
-import type { DateLike } from '@/utils/date';
 
 export interface SspActivityFilter {
   displayId: number | null;
@@ -31,30 +32,25 @@ export interface SspActivityFilter {
   activityToDt: string;
 }
 
-export type SspSummaryGroupBy = 'hour' | 'errorCode' | 'hourerrorcode';
+export type SspSummaryGroupBy = 'day' | 'display' | 'partner';
 
 export const SUMMARY_GROUP_OPTIONS: { value: SspSummaryGroupBy; label: string }[] = [
-  { value: 'hour', label: 'Hour' },
-  { value: 'errorCode', label: 'Error Code' },
-  { value: 'hourerrorcode', label: 'Hour and Error Code' },
+  { value: 'day', label: 'Day' },
+  { value: 'display', label: 'Display' },
+  { value: 'partner', label: 'Partner' },
 ];
 
-function startOfTodayIso(): string {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).toISOString();
+export function getInitialFilterState(timeZone?: string): SspActivityFilter {
+  const startOfToday = DateTime.now()
+    .setZone(timeZone || 'local')
+    .startOf('day');
+  return {
+    displayId: null,
+    partnerId: '',
+    activityFromDt: startOfToday.toUTC().toISO() ?? '',
+    activityToDt: startOfToday.plus({ days: 1, minutes: -1 }).toUTC().toISO() ?? '',
+  };
 }
-
-function endOfTodayIso(): string {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, -1, 0, 0).toISOString();
-}
-
-export const INITIAL_FILTER_STATE: SspActivityFilter = {
-  displayId: null,
-  partnerId: '',
-  activityFromDt: startOfTodayIso(),
-  activityToDt: endOfTodayIso(),
-};
 
 export const ACTIVE_FILTER_KEYS: (keyof SspActivityFilter)[] = [
   'displayId',
@@ -65,23 +61,20 @@ export const ACTIVE_FILTER_KEYS: (keyof SspActivityFilter)[] = [
 
 export interface SspSummaryRow {
   key: string;
-  date: string;
-  time: string;
-  campaignId: string | null;
-  playCount: number;
-  errorCount: number;
-  missesCount: number;
+  scheduledAt: string | null;
+  displayId: number | null;
+  partnerId: string | null;
+  requests: number;
+  misses: number;
   impressions: number;
-  impressionActual: number;
-  errorCode: string | null;
+  errors: number;
 }
 
 export interface SspSummaryStats {
-  totalErrorCount: number;
-  totalPlayCount: number;
-  totalMissCount: number;
+  totalRequests: number;
+  totalMisses: number;
   totalImpressions: number;
-  impressionActual: number;
+  totalErrors: number;
 }
 
 export interface SspSummary {
@@ -89,81 +82,64 @@ export interface SspSummary {
   stats: SspSummaryStats;
 }
 
-function pad(n: number): string {
-  return String(n).padStart(2, '0');
+// Days stay on the exchange's UTC day: converting midnight UTC to a CMS timezone behind UTC
+// would move every row to the day before.
+function utcDayOf(scheduledAt: string): string {
+  const date = new Date(scheduledAt);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
 }
 
-function hourKeyOf(scheduledAt: string | null): string {
-  if (!scheduledAt) {
-    return '';
+function groupKeyOf(row: SspActivityRow, groupBy: SspSummaryGroupBy): string {
+  if (groupBy === 'display') {
+    return String(row.displayId);
   }
-  const d = new Date(scheduledAt);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:00`;
+  if (groupBy === 'partner') {
+    return row.partnerId;
+  }
+  return utcDayOf(row.scheduledAt);
 }
 
-export function aggregateSummary(
-  rows: SspActivityRow[],
-  groupBy: SspSummaryGroupBy,
-  formatDate: (value: DateLike) => string,
-): SspSummary {
+export function aggregateSummary(rows: SspActivityRow[], groupBy: SspSummaryGroupBy): SspSummary {
   const groups = new Map<string, SspSummaryRow>();
 
   for (const row of rows) {
-    const hourKey = hourKeyOf(row.scheduledAt);
-    const errorKey = row.errorCode ?? '';
-
-    let key: string;
-    if (groupBy === 'hour') {
-      key = hourKey;
-    } else if (groupBy === 'errorCode') {
-      key = errorKey;
-    } else {
-      key = `${hourKey} - ${errorKey}`;
-    }
-
+    const key = groupKeyOf(row, groupBy);
     const acc =
       groups.get(key) ??
       ({
         key,
-        date: '',
-        time: '',
-        campaignId: null,
-        playCount: 0,
-        errorCount: 0,
-        missesCount: 0,
+        scheduledAt: groupBy === 'day' ? row.scheduledAt : null,
+        displayId: groupBy === 'display' ? row.displayId : null,
+        partnerId: groupBy === 'partner' ? row.partnerId : null,
+        requests: 0,
+        misses: 0,
         impressions: 0,
-        impressionActual: 0,
-        errorCode: null,
+        errors: 0,
       } satisfies SspSummaryRow);
 
-    acc.errorCount += row.errors ?? 0;
-    acc.playCount += row.isPlayed ? 1 : 0;
-    acc.missesCount += !row.isPlayed && !row.isErrored ? 1 : 0;
+    acc.requests += row.requests ?? 0;
+    acc.misses += row.misses ?? 0;
     acc.impressions += row.impressions ?? 0;
-    acc.impressionActual += row.impressionActual ?? 0;
-    acc.campaignId = row.campaignId;
-    acc.date = row.scheduledAt ? formatDate(row.scheduledAt) : '';
-    acc.time = row.scheduledAt ? `${pad(new Date(row.scheduledAt).getHours())}:00` : '';
-    acc.errorCode = row.errorCode;
+    acc.errors += row.errors ?? 0;
 
     groups.set(key, acc);
   }
 
-  const aggregated = Array.from(groups.values()).sort((a, b) => a.key.localeCompare(b.key));
+  const aggregated = Array.from(groups.values()).sort((a, b) =>
+    a.key.localeCompare(b.key, undefined, { numeric: true }),
+  );
 
   const stats: SspSummaryStats = {
-    totalErrorCount: 0,
-    totalPlayCount: 0,
-    totalMissCount: 0,
+    totalRequests: 0,
+    totalMisses: 0,
     totalImpressions: 0,
-    impressionActual: 0,
+    totalErrors: 0,
   };
   for (const row of aggregated) {
-    stats.totalErrorCount += row.errorCount;
-    stats.totalPlayCount += row.playCount;
-    stats.totalMissCount += row.missesCount;
+    stats.totalRequests += row.requests;
+    stats.totalMisses += row.misses;
     stats.totalImpressions += row.impressions;
-    stats.impressionActual += row.impressionActual;
+    stats.totalErrors += row.errors;
   }
 
   return { rows: aggregated, stats };

@@ -32,11 +32,13 @@ function firstOfCurrentMonthIso(): string {
   return new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0).toISOString();
 }
 
-export const INITIAL_FILTER_STATE: BandwidthFilter = {
-  fromDt: firstOfCurrentMonthIso(),
-  toDt: firstOfCurrentMonthIso(),
-  displayId: null,
-};
+export function getInitialFilterState(): BandwidthFilter {
+  return {
+    fromDt: firstOfCurrentMonthIso(),
+    toDt: firstOfCurrentMonthIso(),
+    displayId: null,
+  };
+}
 
 export const ACTIVE_FILTER_KEYS: (keyof BandwidthFilter)[] = ['fromDt', 'toDt', 'displayId'];
 

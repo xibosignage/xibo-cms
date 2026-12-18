@@ -314,31 +314,20 @@ export const API_EMPTY: ApiRequestsResponse = { ...API_RESPONSE, table: [], reco
 export const SSP_CONNECTOR_ID = 5;
 export const SSP_PARTNERS = { partnerA: { name: 'Partner A' }, partnerB: { name: 'Partner B' } };
 export const buildSspRow = (o: Partial<SspActivityRow> = {}): SspActivityRow => ({
-  scheduledAt: '2027-01-01T09:15:00Z',
-  campaignId: 'camp-1',
+  scheduledAt: '2027-01-01T00:00:00+00:00',
   displayId: 1,
-  isPlayed: true,
-  isErrored: false,
-  impressions: 2,
-  impressionDate: '2027-01-01T09:16:00Z',
-  impressionActual: 2,
-  errors: 0,
-  errorDate: null,
-  errorCode: null,
+  partnerId: 'partnerA',
+  requests: 10,
+  misses: 2,
+  impressions: 7,
+  errors: 1,
   ...o,
 });
 export const SSP_RESPONSE: SspActivityResponse = {
   success: true,
   data: [
     buildSspRow(),
-    buildSspRow({
-      isPlayed: false,
-      isErrored: true,
-      errors: 1,
-      errorCode: 'E42',
-      impressions: 0,
-      impressionActual: 0,
-    }),
+    buildSspRow({ partnerId: 'partnerB', requests: 4, misses: 4, impressions: 0, errors: 0 }),
   ],
   recordsTotal: 2,
 };

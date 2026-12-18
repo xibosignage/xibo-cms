@@ -26,20 +26,17 @@ import { t } from 'i18next';
 
 import type { SspActivityFilter } from '../SspActivityConfig';
 
+import { useDateFormatter } from '@/hooks/useDateFormatter';
 import {
   fetchSspActivity,
   fetchSspPartners,
   resolveSspConnectorId,
   type SspActivityRow,
 } from '@/services/sspActivityApi';
-import { formatDateTime } from '@/utils/date';
+import { formatCmsDateTime } from '@/utils/date';
 
-function toCmsDateTime(value: string): string | undefined {
-  if (!value) {
-    return undefined;
-  }
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? undefined : formatDateTime(date);
+function toCmsDateTime(value: string, timeZone?: string): string | undefined {
+  return formatCmsDateTime(value, { format: 'YYYY-MM-DD HH:mm:ss', timeZone }) || undefined;
 }
 
 export const sspActivityQueryKeys = {
@@ -82,16 +79,18 @@ export interface SspActivityData {
 }
 
 export function useSspActivityData({ connectorId, filter, enabled }: UseSspActivityDataParams) {
+  const { timeZone } = useDateFormatter();
+
   return useQuery<SspActivityData>({
-    queryKey: sspActivityQueryKeys.report({ connectorId, ...filter }),
+    queryKey: sspActivityQueryKeys.report({ connectorId, timeZone, ...filter }),
 
     queryFn: async ({ signal }) => {
       const response = await fetchSspActivity({
         connectorId: connectorId as number,
-        displayId: filter.displayId as number,
+        displayId: filter.displayId ?? undefined,
         partnerId: filter.partnerId,
-        activityFromDt: toCmsDateTime(filter.activityFromDt),
-        activityToDt: toCmsDateTime(filter.activityToDt),
+        activityFromDt: toCmsDateTime(filter.activityFromDt, timeZone),
+        activityToDt: toCmsDateTime(filter.activityToDt, timeZone),
         signal,
       });
 
@@ -105,7 +104,7 @@ export function useSspActivityData({ connectorId, filter, enabled }: UseSspActiv
       };
     },
 
-    enabled: enabled && connectorId != null && filter.displayId != null,
+    enabled: enabled && connectorId != null,
     staleTime: 0,
     gcTime: 1000 * 60 * 5,
   });

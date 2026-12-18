@@ -21,14 +21,14 @@
  * Xibo Signage Ltd. See https://xibosignage.com/terms
  */
 
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import {
   ACTIVE_FILTER_KEYS,
-  INITIAL_FILTER_STATE,
+  getInitialFilterState,
   type SspActivityFilter,
 } from './SspActivityConfig';
 import SspActivityFilters from './components/SspActivityFilters';
@@ -38,6 +38,7 @@ import { useSspActivityData, useSspConnectorId, useSspPartners } from './hooks/u
 import Button from '@/components/ui/Button';
 import FilterButton from '@/components/ui/FilterButton';
 import TabNav from '@/components/ui/TabNav';
+import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { useFilteredTabs } from '@/hooks/useFilteredTabs';
 import { useTableState } from '@/hooks/useTableState';
 import ReportSelector from '@/pages/Reporting/Reports/shared/ReportSelector';
@@ -51,6 +52,9 @@ export default function SspActivity() {
   const [submittedFilter, setSubmittedFilter] = useState<SspActivityFilter | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(true);
 
+  const { timeZone } = useDateFormatter();
+  const initialFilterState = getInitialFilterState(timeZone);
+
   const { filterInputs, setFilterInputs, isHydrated } = useTableState<Partial<SspActivityFilter>>(
     'ssp_activity_report_page',
     {
@@ -59,13 +63,18 @@ export default function SspActivity() {
       columnVisibility: {},
       viewMode: 'table',
       globalFilter: '',
-      filterInputs: INITIAL_FILTER_STATE,
+      filterInputs: initialFilterState,
     },
   );
 
-  const filter: SspActivityFilter = { ...INITIAL_FILTER_STATE, ...filterInputs };
+  const filter: SspActivityFilter = { ...initialFilterState, ...filterInputs };
 
-  const { data: connectorId, isLoading: connectorLoading } = useSspConnectorId();
+  const {
+    data: connectorId,
+    isLoading: connectorLoading,
+    isError: connectorError,
+    refetch: refetchConnector,
+  } = useSspConnectorId();
   const { data: partners, isLoading: partnersLoading } = useSspPartners(connectorId ?? null);
 
   const partnerOptions = Object.entries(partners ?? {}).map(([value, partner]) => ({
@@ -75,14 +84,11 @@ export default function SspActivity() {
 
   const { data, isFetching, isError, error, refetch } = useSspActivityData({
     connectorId: connectorId ?? null,
-    filter: submittedFilter ?? INITIAL_FILTER_STATE,
+    filter: submittedFilter ?? initialFilterState,
     enabled: submittedFilter !== null,
   });
 
   const handleApply = () => {
-    if (filter.displayId == null) {
-      return;
-    }
     setSubmittedFilter({ ...filter });
     setFiltersOpen(false);
   };
@@ -94,14 +100,14 @@ export default function SspActivity() {
   };
 
   const handleFilterChange = (patch: Partial<SspActivityFilter>) => {
-    setFilterInputs((prev) => ({ ...INITIAL_FILTER_STATE, ...prev, ...patch }));
+    setFilterInputs((prev) => ({ ...initialFilterState, ...prev, ...patch }));
   };
 
-  const connectorMissing = !connectorLoading && connectorId == null;
+  const connectorMissing = !connectorLoading && !connectorError && connectorId == null;
 
   const activeFilterCount = countActiveFilters(
     filterInputs,
-    INITIAL_FILTER_STATE,
+    initialFilterState,
     ACTIVE_FILTER_KEYS,
   );
 
@@ -114,7 +120,7 @@ export default function SspActivity() {
             isOpen={filtersOpen}
             onToggle={() => setFiltersOpen((prev) => !prev)}
             activeCount={activeFilterCount}
-            disabled={!isHydrated || connectorMissing}
+            disabled={!isHydrated || connectorMissing || connectorError}
           />
         </div>
 
@@ -136,6 +142,16 @@ export default function SspActivity() {
         {!isHydrated || connectorLoading ? (
           <div className="flex-1 flex items-center justify-center mt-4">
             <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
+          </div>
+        ) : connectorError ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 mt-4 bg-red-50 rounded-lg border border-dashed border-red-200">
+            <TriangleAlert className="w-8 h-8 text-red-400" />
+            <p className="text-red-600 text-sm">
+              {t('The Xibo SSP Connector status could not be loaded.')}
+            </p>
+            <Button variant="tertiary" onClick={() => void refetchConnector()} leftIcon={RefreshCw}>
+              {t('Retry')}
+            </Button>
           </div>
         ) : connectorMissing ? (
           <div className="flex-1 flex items-center justify-center mt-4 bg-gray-50 rounded-lg border border-gray-200 border-dashed">
@@ -159,6 +175,7 @@ export default function SspActivity() {
             {submittedFilter !== null ? (
               <SspActivityResults
                 rows={data?.rows ?? []}
+                partners={partners ?? {}}
                 isFetching={isFetching}
                 isError={isError}
                 errorMessage={error instanceof Error ? error.message : null}
@@ -167,9 +184,7 @@ export default function SspActivity() {
             ) : (
               <div className="flex-1 flex items-center justify-center mt-4 bg-gray-50 rounded-lg border border-gray-200 border-dashed">
                 <p className="text-gray-400 text-sm">
-                  {t(
-                    'Select a display, set your date range, then click Apply to generate the report.',
-                  )}
+                  {t('Set your date range, then click Apply to generate the report.')}
                 </p>
               </div>
             )}

@@ -35,6 +35,7 @@ export interface DateFormatter {
   dateFormat: string;
   timeFormat: string;
   timeZone?: string;
+  locale?: string;
   formatDateTime: (value: DateLike) => string;
   formatDate: (value: DateLike) => string;
   formatTime: (value: DateLike) => string;
@@ -56,6 +57,7 @@ export function useDateFormatter(): DateFormatter {
     dateFormat,
     timeFormat,
     timeZone,
+    locale,
     formatDateTime: (value) => formatCmsDateTime(value, { format: dateFormat, timeZone, locale }),
     formatDate: (value) => formatCmsDate(value, { format: dateFormat, timeZone, locale }),
     formatTime: (value) => formatCmsTime(value, { format: timeFormat, timeZone, locale }),

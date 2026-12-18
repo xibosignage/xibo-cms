@@ -48,13 +48,13 @@ export default function SspActivityChart({ stats }: SspActivityChartProps) {
   const { t } = useTranslation();
   const { active, onMouseMove, onMouseLeave } = usePieTooltip();
 
-  const total = stats.totalErrorCount + stats.totalPlayCount + stats.totalMissCount;
+  const total = stats.totalErrors + stats.totalImpressions + stats.totalMisses;
   const pct = (value: number) => (total > 0 ? Number(((value / total) * 100).toFixed(2)) : 0);
 
   const pieData = [
-    { name: t('Errors'), value: pct(stats.totalErrorCount), fill: ERRORS_COLOR },
-    { name: t('Plays'), value: pct(stats.totalPlayCount), fill: PLAYS_COLOR },
-    { name: t('Misses'), value: pct(stats.totalMissCount), fill: MISSES_COLOR },
+    { name: t('Errors'), value: pct(stats.totalErrors), fill: ERRORS_COLOR },
+    { name: t('Impressions'), value: pct(stats.totalImpressions), fill: PLAYS_COLOR },
+    { name: t('Misses'), value: pct(stats.totalMisses), fill: MISSES_COLOR },
   ];
 
   return (

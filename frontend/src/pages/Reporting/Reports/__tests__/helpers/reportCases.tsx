@@ -83,7 +83,7 @@ export interface ReportCase {
   empty: unknown;
   resultText: RegExp;
   placeholder: RegExp;
-  // Makes Apply usable: Summary/Distribution need an item, SSP needs a display.
+  // Makes Apply usable: Summary/Distribution need an item.
   prepare?: (user: UserEvent) => Promise<void>;
   schedule: boolean;
 }
@@ -91,7 +91,6 @@ export interface ReportCase {
 const PLACEHOLDER = /set your filters above and click apply to generate the report/i;
 
 const pickLayout = (user: UserEvent) => pickOption(user, /^layout/i, 'Lobby Layout');
-const pickDisplay = (user: UserEvent) => pickOption(user, /^display$/i, 'Lobby Screen');
 
 const mocked = (fn: unknown) => () => fn as Mock;
 
@@ -226,9 +225,8 @@ export const REPORT_CASES: ReportCase[] = [
     fetch: mocked(fetchSspActivity),
     rows: SSP_RESPONSE,
     empty: SSP_EMPTY,
-    resultText: /^camp-1$/,
-    placeholder: /select a display, set your date range, then click apply/i,
-    prepare: pickDisplay,
+    resultText: /^2027-01-01$/,
+    placeholder: /set your date range, then click apply/i,
     schedule: false,
   },
 ];

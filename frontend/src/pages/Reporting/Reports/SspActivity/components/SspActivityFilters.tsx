@@ -21,15 +21,15 @@
  * Xibo Signage Ltd. See https://xibosignage.com/terms
  */
 
-import { TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { SspActivityFilter } from '../SspActivityConfig';
-import { INITIAL_FILTER_STATE } from '../SspActivityConfig';
+import { getInitialFilterState } from '../SspActivityConfig';
 
 import Button from '@/components/ui/Button';
 import DatePickerInput from '@/components/ui/forms/DatePickerInput';
 import SelectDropdown, { type SelectOption } from '@/components/ui/forms/SelectDropdown';
+import { useDateFormatter } from '@/hooks/useDateFormatter';
 import { useDisplayOptions } from '@/pages/Reporting/Reports/shared/hooks/useDisplayOptions';
 
 interface SspActivityFiltersProps {
@@ -51,13 +51,12 @@ export default function SspActivityFilters({
 }: SspActivityFiltersProps) {
   const { t } = useTranslation();
 
+  const { timeZone } = useDateFormatter();
   const displaySelect = useDisplayOptions();
 
   const handleReset = () => {
-    onFilterChange({ ...INITIAL_FILTER_STATE });
+    onFilterChange(getInitialFilterState(timeZone));
   };
-
-  const displayMissing = filter.displayId == null;
 
   return (
     <div className="mt-4">
@@ -74,9 +73,10 @@ export default function SspActivityFilters({
           <SelectDropdown
             label={t('Display')}
             value={filter.displayId?.toString() ?? ''}
-            placeholder={t('Select Display')}
+            placeholder={t('All Displays')}
             searchable
             clearable
+            optional
             translateLabels={false}
             resolveLabel={displaySelect.resolveLabel}
             options={displaySelect.options}
@@ -90,12 +90,14 @@ export default function SspActivityFilters({
 
           <DatePickerInput
             label={t('From Date')}
+            showTimePicker={false}
             value={filter.activityFromDt}
             onChange={(val) => onFilterChange({ activityFromDt: val })}
           />
 
           <DatePickerInput
             label={t('To Date')}
+            showTimePicker={false}
             value={filter.activityToDt}
             onChange={(val) => onFilterChange({ activityToDt: val })}
           />
@@ -115,16 +117,10 @@ export default function SspActivityFilters({
         </div>
 
         <div className="flex justify-end">
-          {displayMissing && (
-            <div className="flex items-center gap-1.5 text-sm text-amber-600 mt-2 mr-auto">
-              <TriangleAlert className="w-4 h-4 shrink-0" />
-              {t('Please select a display')}
-            </div>
-          )}
           <Button
             variant="secondary"
             className="font-semibold h-11.25"
-            disabled={isLoading || displayMissing}
+            disabled={isLoading}
             onClick={onApply}
           >
             {t('Apply')}

@@ -41,7 +41,6 @@ import Bandwidth from '../Bandwidth';
 
 import { fetchBandwidthReport } from '@/services/bandwidthReportApi';
 import { testQueryClient } from '@/setupTests';
-import { knownFailure } from '@/testUtils/knownFailure';
 import { setTimezone } from '@/testUtils/timezone';
 
 // Default months are set at module load, so pin the clock and TZ before any import
@@ -196,24 +195,33 @@ describe('Bandwidth page - filters', () => {
     );
   });
 
-  // Known issue 8: xibosignage/xibo#4100 (default month fixed at module load)
-  describe('Pinned until https://github.com/xibosignage/xibo/issues/4100 is fixed', () => {
-    // The pin moves the clock to April; later tests expect March.
+  describe('default month', () => {
+    // These tests move the clock to April; later tests expect March.
     afterEach(() => {
       vi.setSystemTime(new Date('2027-03-15T10:00:00Z'));
     });
 
-    knownFailure(
-      'Reset restores the month it is now, not the month the page was opened in',
-      async () => {
-        const user = userEvent.setup({ delay: null });
-        renderPage();
-        await screen.findByRole('textbox', { name: 'From Date' });
-        vi.setSystemTime(new Date('2027-04-02T10:00:00Z'));
-        await user.click(screen.getByRole('button', { name: /^reset$/i }));
-        return screen.getByRole('textbox', { name: 'From Date' });
-      },
-      (fromDate) => expect(fromDate).toHaveValue(new Date(2027, 3, 1).toISOString()),
-    );
+    test('opening the page again in a new month defaults to that month', async () => {
+      const { unmount } = renderPage();
+      expect(await screen.findByRole('textbox', { name: 'From Date' })).toHaveValue(MARCH_2027);
+      unmount();
+
+      vi.setSystemTime(new Date('2027-04-02T10:00:00Z'));
+      renderPage();
+      const april = new Date(2027, 3, 1).toISOString();
+      expect(await screen.findByRole('textbox', { name: 'From Date' })).toHaveValue(april);
+      expect(screen.getByRole('textbox', { name: 'To Date' })).toHaveValue(april);
+    });
+
+    test('Reset restores the month it is now, not the month the page was opened in', async () => {
+      const user = userEvent.setup({ delay: null });
+      renderPage();
+      await screen.findByRole('textbox', { name: 'From Date' });
+      vi.setSystemTime(new Date('2027-04-02T10:00:00Z'));
+      await user.click(screen.getByRole('button', { name: /^reset$/i }));
+      expect(screen.getByRole('textbox', { name: 'From Date' })).toHaveValue(
+        new Date(2027, 3, 1).toISOString(),
+      );
+    });
   });
 });

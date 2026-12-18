@@ -27,7 +27,7 @@
 
 import { screen, waitFor } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { vi, afterAll, beforeAll, beforeEach, describe, test, expect } from 'vitest';
+import { vi, afterAll, afterEach, beforeAll, beforeEach, describe, test, expect } from 'vitest';
 
 import { SSP_CONNECTOR_ID, SSP_PARTNERS, SSP_RESPONSE } from '../../__tests__/fixtures/reportRows';
 import { stubIntersectionObserver } from '../../__tests__/helpers/domStubs';
@@ -38,13 +38,12 @@ import {
 } from '../../__tests__/helpers/renderReportPage';
 import { setupOptionServiceMocks } from '../../__tests__/mocks/optionServices';
 import SspActivity from '../SspActivity';
-import type { SspActivityFilter } from '../SspActivityConfig';
+import { getInitialFilterState } from '../SspActivityConfig';
 
 import { fetchConnectors } from '@/services/connectorApi';
 import { fetchSspActivity, fetchSspPartners } from '@/services/sspActivityApi';
 import type { SspActivityResponse } from '@/services/sspActivityApi';
 import { testQueryClient } from '@/setupTests';
-import { knownFailure } from '@/testUtils/knownFailure';
 import { setTimezone } from '@/testUtils/timezone';
 import type { Connector } from '@/types/connector';
 
@@ -187,17 +186,16 @@ describe('SSP Activity - connector, filters and request', () => {
     expect(screen.getByRole('button', { name: /filters/i })).toBeDisabled();
   });
 
-  test('Apply stays disabled until a display is chosen', async () => {
+  test('Apply runs the report across all displays when none is chosen', async () => {
     const user = userEvent.setup({ delay: null });
     renderPage();
+    await screen.findByRole('button', { name: /^apply$/i });
 
-    await screen.findByText('Please select a display');
-    expect(applyButton()).toBeDisabled();
+    expect(applyButton()).toBeEnabled();
+    await user.click(applyButton());
 
-    await pickOption(user, /^display$/i, 'Lobby Screen');
-
-    await waitFor(() => expect(applyButton()).toBeEnabled());
-    expect(screen.queryByText('Please select a display')).not.toBeInTheDocument();
+    await waitFor(() => expect(fetchSspActivity).toHaveBeenCalled());
+    expect(activityRequest().displayId).toBeUndefined();
   });
 
   test('partners load from the connector into the Partner list', async () => {
@@ -217,7 +215,7 @@ describe('SSP Activity - connector, filters and request', () => {
     renderPage();
     await screen.findByRole('button', { name: /^apply$/i });
 
-    await pickOption(user, /^display$/i, 'Lobby Screen');
+    await pickOption(user, /^display/i, 'Lobby Screen');
     await pickOption(user, /^partner/i, 'Partner A');
     await setDates(user, '2027-01-01T00:00:00.000Z', '2027-01-01T23:59:00.000Z');
     await user.click(applyButton());
@@ -240,7 +238,7 @@ describe('SSP Activity - connector, filters and request', () => {
     renderPage();
     await screen.findByRole('button', { name: /^apply$/i });
 
-    await pickOption(user, /^display$/i, 'Lobby Screen');
+    await pickOption(user, /^display/i, 'Lobby Screen');
     await user.click(applyButton());
 
     await waitFor(() =>
@@ -256,78 +254,86 @@ describe('SSP Activity - connector, filters and request', () => {
     renderPage();
     await screen.findByRole('button', { name: /^apply$/i });
 
-    await pickOption(user, /^display$/i, 'Lobby Screen');
+    await pickOption(user, /^display/i, 'Lobby Screen');
     await user.click(applyButton());
 
     await screen.findByText('Partner offline');
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
   });
 
-  // Known issue 10: xibosignage/xibo#4101 (lookup ignores whether the connector is enabled)
-  describe('Pinned until https://github.com/xibosignage/xibo/issues/4101 is fixed', () => {
-    knownFailure(
-      'a disabled SSP connector is reported as not installed or enabled',
-      async () => {
-        vi.mocked(fetchConnectors).mockResolvedValueOnce([
-          { ...SSP_CONNECTOR, isEnabled: 0 } as Connector,
-        ]);
-        renderPage();
-        // Control: the page finished looking the connector up.
-        await screen.findByRole('button', { name: /filters/i });
-        await waitFor(() => expect(fetchConnectors).toHaveBeenCalled());
-        await waitFor(() =>
-          expect(screen.queryByText('Please select a display')).toBeInTheDocument(),
-        );
-      },
-      () =>
-        expect(
-          screen.getByText('The Xibo SSP Connector is not installed or enabled.'),
-        ).toBeInTheDocument(),
-    );
+  test('a disabled SSP connector is reported as not installed or enabled', async () => {
+    vi.mocked(fetchConnectors).mockResolvedValueOnce([
+      { ...SSP_CONNECTOR, isEnabled: 0 } as Connector,
+    ]);
+    renderPage();
+    await screen.findByText('The Xibo SSP Connector is not installed or enabled.');
+    expect(screen.queryByRole('button', { name: /^apply$/i })).not.toBeInTheDocument();
   });
 
-  // Known issue 10: xibosignage/xibo#4101 (failed lookup shown as not installed)
-  describe('Pinned until https://github.com/xibosignage/xibo/issues/4101 is fixed', () => {
-    knownFailure(
-      'a failed connector lookup is not reported as a missing connector',
-      async () => {
-        vi.mocked(fetchConnectors).mockRejectedValueOnce(new Error('Network Error'));
-        renderPage();
-        // Control: the lookup was attempted and the page settled.
-        await waitFor(() => expect(fetchConnectors).toHaveBeenCalled());
-        await waitFor(() =>
-          expect(screen.queryByRole('button', { name: /^apply$/i })).not.toBeInTheDocument(),
-        );
-      },
-      () =>
-        expect(
-          screen.queryByText('The Xibo SSP Connector is not installed or enabled.'),
-        ).not.toBeInTheDocument(),
-    );
+  test('a failed connector lookup offers a retry instead of saying not installed', async () => {
+    const user = userEvent.setup({ delay: null });
+    vi.mocked(fetchConnectors).mockRejectedValueOnce(new Error('Network Error'));
+    renderPage();
+    await screen.findByText('The Xibo SSP Connector status could not be loaded.');
+    expect(
+      screen.queryByText('The Xibo SSP Connector is not installed or enabled.'),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /retry/i }));
+    await screen.findByRole('button', { name: /^apply$/i });
   });
 
-  // Known issue 8: xibosignage/xibo#4100 (default dates fixed at config load)
-  describe('Pinned until https://github.com/xibosignage/xibo/issues/4100 is fixed', () => {
-    knownFailure(
-      "the default From Date is today's, not the day the page loaded",
-      async () => {
-        vi.useFakeTimers({ toFake: ['Date'] });
-        let defaults: SspActivityFilter;
-        try {
-          vi.setSystemTime(new Date('2027-01-01T10:00:00Z'));
-          vi.resetModules();
-          const config = await import('../SspActivityConfig');
-          vi.setSystemTime(new Date('2027-01-02T10:00:00Z'));
-          defaults = config.INITIAL_FILTER_STATE;
-        } finally {
-          vi.useRealTimers();
-        }
-        // Control: the defaults hold a start-of-day date.
-        expect(defaults.activityFromDt).toMatch(/T00:00:00\.000Z$/);
-        return defaults;
-      },
-      (defaults) => expect(defaults.activityFromDt).toBe('2027-01-02T00:00:00.000Z'),
-    );
+  test("the default From Date is today's, not the day the page loaded", () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2027-01-01T10:00:00Z'));
+      expect(getInitialFilterState('UTC').activityFromDt).toBe('2027-01-01T00:00:00.000Z');
+      vi.setSystemTime(new Date('2027-01-02T10:00:00Z'));
+      expect(getInitialFilterState('UTC').activityFromDt).toBe('2027-01-02T00:00:00.000Z');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  describe('default dates', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test('opening the page again on a new day defaults to that day', async () => {
+      vi.setSystemTime(new Date('2027-01-01T10:00:00Z'));
+      const { unmount } = renderPage();
+      expect(await screen.findByRole('textbox', { name: 'From Date' })).toHaveValue(
+        '2027-01-01T00:00:00.000Z',
+      );
+      unmount();
+
+      vi.setSystemTime(new Date('2027-01-02T10:00:00Z'));
+      renderPage();
+      expect(await screen.findByRole('textbox', { name: 'From Date' })).toHaveValue(
+        '2027-01-02T00:00:00.000Z',
+      );
+      expect(screen.getByRole('textbox', { name: 'To Date' })).toHaveValue(
+        '2027-01-02T23:59:00.000Z',
+      );
+    });
+
+    test('Reset restores the day it is now, not the day the page was opened on', async () => {
+      const user = userEvent.setup({ delay: null });
+      vi.setSystemTime(new Date('2027-01-01T10:00:00Z'));
+      renderPage();
+      await screen.findByRole('button', { name: /^apply$/i });
+
+      vi.setSystemTime(new Date('2027-01-02T10:00:00Z'));
+      await user.click(screen.getByRole('button', { name: /^reset$/i }));
+
+      expect(screen.getByRole('textbox', { name: 'From Date' })).toHaveValue(
+        '2027-01-02T00:00:00.000Z',
+      );
+      expect(screen.getByRole('textbox', { name: 'To Date' })).toHaveValue(
+        '2027-01-02T23:59:00.000Z',
+      );
+    });
   });
 });
 
@@ -355,23 +361,21 @@ describe('SSP Activity - request dates (browser 13 hours ahead of the CMS)', () 
     expect(new Date('2027-01-01T00:00:00Z').getTimezoneOffset()).toBe(-13 * 60);
   });
 
-  // Known issue 10: xibosignage/xibo#4102 (request dates use the browser's zone)
-  describe('Pinned until https://github.com/xibosignage/xibo/issues/4102 is fixed', () => {
-    knownFailure(
-      'a From Date of midnight in the CMS is sent as midnight',
-      async () => {
-        const user = userEvent.setup({ delay: null });
-        renderPage();
-        await screen.findByRole('button', { name: /^apply$/i });
-        await pickOption(user, /^display$/i, 'Lobby Screen');
-        await setDates(user, '2027-01-01T00:00:00.000Z', '2027-01-01T23:59:00.000Z');
-        await user.click(applyButton());
-        await waitFor(() =>
-          expect(fetchSspActivity).toHaveBeenCalledWith(expect.objectContaining({ displayId: 1 })),
-        );
-        return activityRequest();
-      },
-      (params) => expect(params.activityFromDt).toBe('2027-01-01 00:00:00'),
+  test('the dates are sent in the CMS timezone, not the browser one', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderPage();
+    await screen.findByRole('button', { name: /^apply$/i });
+    await pickOption(user, /^display/i, 'Lobby Screen');
+    await setDates(user, '2027-01-01T00:00:00.000Z', '2027-01-01T23:59:00.000Z');
+    await user.click(applyButton());
+    await waitFor(() =>
+      expect(fetchSspActivity).toHaveBeenCalledWith(expect.objectContaining({ displayId: 1 })),
+    );
+    expect(activityRequest()).toEqual(
+      expect.objectContaining({
+        activityFromDt: '2027-01-01 00:00:00',
+        activityToDt: '2027-01-01 23:59:00',
+      }),
     );
   });
 });

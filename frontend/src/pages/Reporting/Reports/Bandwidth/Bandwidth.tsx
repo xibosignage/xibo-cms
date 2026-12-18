@@ -27,7 +27,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import type { BandwidthFilter } from './BandwidthConfig';
-import { ACTIVE_FILTER_KEYS, INITIAL_FILTER_STATE } from './BandwidthConfig';
+import { ACTIVE_FILTER_KEYS, getInitialFilterState } from './BandwidthConfig';
 import AddScheduleModal from './components/AddScheduleModal';
 import BandwidthFilters from './components/BandwidthFilters';
 import BandwidthResults from './components/BandwidthResults';
@@ -50,6 +50,8 @@ export default function Bandwidth() {
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(true);
 
+  const initialFilterState = getInitialFilterState();
+
   const {
     pagination,
     setPagination,
@@ -66,19 +68,19 @@ export default function Bandwidth() {
     columnVisibility: {},
     viewMode: 'chart',
     globalFilter: '',
-    filterInputs: INITIAL_FILTER_STATE,
+    filterInputs: initialFilterState,
   });
 
-  const filter: BandwidthFilter = { ...INITIAL_FILTER_STATE, ...filterInputs };
+  const filter: BandwidthFilter = { ...initialFilterState, ...filterInputs };
 
   const activeFilterCount = countActiveFilters(
     filterInputs,
-    INITIAL_FILTER_STATE,
+    initialFilterState,
     ACTIVE_FILTER_KEYS,
   );
 
   const { data, isFetching, isError, refetch } = useBandwidthData({
-    filter: submittedFilter ?? INITIAL_FILTER_STATE,
+    filter: submittedFilter ?? initialFilterState,
     enabled: submittedFilter !== null,
   });
 
@@ -95,7 +97,7 @@ export default function Bandwidth() {
   };
 
   const handleFilterChange = (patch: Partial<BandwidthFilter>) => {
-    setFilterInputs((prev) => ({ ...INITIAL_FILTER_STATE, ...prev, ...patch }));
+    setFilterInputs((prev) => ({ ...initialFilterState, ...prev, ...patch }));
   };
 
   return (

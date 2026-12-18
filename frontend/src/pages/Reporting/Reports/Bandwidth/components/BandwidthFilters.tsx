@@ -24,7 +24,7 @@
 import { useTranslation } from 'react-i18next';
 
 import type { BandwidthFilter } from '../BandwidthConfig';
-import { INITIAL_FILTER_STATE } from '../BandwidthConfig';
+import { getInitialFilterState } from '../BandwidthConfig';
 
 import Button from '@/components/ui/Button';
 import MonthPickerInput from '@/components/ui/forms/MonthPickerInput';
@@ -49,7 +49,7 @@ export default function BandwidthFilters({
   const displaySelect = useDisplayOptions();
 
   const handleReset = () => {
-    onFilterChange({ ...INITIAL_FILTER_STATE });
+    onFilterChange(getInitialFilterState());
   };
 
   return (
