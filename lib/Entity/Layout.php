@@ -3050,7 +3050,7 @@ class Layout implements \JsonSerializable
         $combinedWidgets = array_combine($oldWidgetIds, $newWidgetIds);
 
         // get Actions with Layout
-        $layoutActions = $this->actionFactory->query(null, ['source' => 'importLayout']);
+        $layoutActions = $this->actionFactory->query(null, ['disableUserCheck' => 1, 'source' => 'importLayout']);
 
         // go through all imported actions on a Layout and replace the source/target Ids with the new ones
         foreach ($layoutActions as $action) {
@@ -3086,7 +3086,7 @@ class Layout implements \JsonSerializable
         }
 
         // Actions with Region
-        $regionActions = $this->actionFactory->query(null, ['source' => 'importRegion']);
+        $regionActions = $this->actionFactory->query(null, ['disableUserCheck' => 1, 'source' => 'importRegion']);
 
         // go through all imported actions on a Region and replace the source/target Ids with the new ones
         foreach ($regionActions as $action) {
@@ -3124,7 +3124,7 @@ class Layout implements \JsonSerializable
         }
 
         // Actions with Widget
-        $widgetActions = $this->actionFactory->query(null, ['source' => 'importWidget']);
+        $widgetActions = $this->actionFactory->query(null, ['disableUserCheck' => 1, 'source' => 'importWidget']);
 
         // go through all imported actions on a Widget and replace the source/target Ids with the new ones
         foreach ($widgetActions as $action) {

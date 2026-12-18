@@ -177,7 +177,13 @@ class ActionFactory  extends BaseFactory
         // exclude our Action ID (for edit)
         $notActionId = ($actionId == null) ? 0 : $actionId;
 
-        $actions = $this->query(null, ['source' => $source, 'sourceId' => $sourceId, 'triggerType' => $triggerType, 'notActionId' => $notActionId]);
+        $actions = $this->query(null, [
+            'disableUserCheck' => 1,
+            'source' => $source,
+            'sourceId' => $sourceId,
+            'triggerType' => $triggerType,
+            'notActionId' => $notActionId,
+        ]);
 
         return ( count($actions) >= 1 ) ? true : false;
     }
@@ -213,8 +219,26 @@ class ActionFactory  extends BaseFactory
             ';
 
         $body = ' FROM action
-                  WHERE 1 = 1 
+            LEFT OUTER JOIN `layout`
+                ON `layout`.layoutId = `action`.layoutId
+            LEFT OUTER JOIN (
+                `lkcampaignlayout`
+                INNER JOIN `campaign`
+                    ON `campaign`.campaignId = `lkcampaignlayout`.campaignId
+                        AND `campaign`.isLayoutSpecific = 1
+            ) ON `lkcampaignlayout`.layoutId = `layout`.layoutId
+            WHERE 1 = 1
         ';
+
+        $this->viewPermissionSql(
+            'Xibo\Entity\Campaign',
+            $body,
+            $params,
+            '`campaign`.campaignId',
+            '`layout`.userId',
+            $filterBy,
+            '`campaign`.permissionsFolderId'
+        );
 
         if ($sanitizedFilter->getInt('actionId') !== null) {
             $body .= ' AND `action`.actionId = :actionId ';
