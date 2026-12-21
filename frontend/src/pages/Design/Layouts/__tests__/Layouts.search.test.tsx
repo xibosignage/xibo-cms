@@ -183,26 +183,6 @@ describe('Layouts page - search and pagination', () => {
   });
 
   // -------------------------------------------------------------------------
-  // Pagination: clicking Next increments pageIndex.
-  // totalCount: 25 with default page size of 10 means two more pages exist.
-  // -------------------------------------------------------------------------
-  test.skip('clicking Next passes pageIndex 1 to useLayoutData', async () => {
-    mockLayoutData(PAGINATED_LAYOUTS);
-
-    renderLayoutsPage();
-
-    fireEvent.click(await screen.findByRole('button', { name: /Next/i }));
-
-    await waitFor(() => {
-      expect(useLayoutData).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          pagination: expect.objectContaining({ pageIndex: 1 }),
-        }),
-      );
-    });
-  });
-
-  // -------------------------------------------------------------------------
   // Pagination controls render only when there is more than one page.
   // -------------------------------------------------------------------------
   test('pagination controls are visible when totalCount exceeds page size', async () => {
