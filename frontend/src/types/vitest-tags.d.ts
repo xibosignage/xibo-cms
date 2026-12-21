@@ -27,6 +27,6 @@ import 'vitest';
 
 declare module 'vitest' {
   interface TestTags {
-    tags: 'smoke' | 'quarantine';
+    tags: 'smoke' | 'quarantine' | 'known-failure';
   }
 }

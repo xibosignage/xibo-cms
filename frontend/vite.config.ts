@@ -91,6 +91,12 @@ export default defineConfig(({ mode }) => ({
         description:
           'Known flaky; npm run test:blocking leaves it out. Issue link and owner in a comment above',
       },
+      {
+        name: 'known-failure',
+        description:
+          'Asserts agreed behaviour the code does not have yet; written as test.fails, so it fails ' +
+          'the run once fixed. Issue link in a comment above',
+      },
     ],
     // Pre-bundle heavy deps (every date-fns locale) to cut per-file import time.
     deps: {
