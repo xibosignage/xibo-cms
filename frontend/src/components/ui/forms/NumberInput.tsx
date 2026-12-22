@@ -41,6 +41,9 @@ interface NumberInputProps {
   step?: number | string;
   optional?: boolean;
   ariaLabel?: string;
+  /** Id of a message outside the input that describes it, e.g. why its value is invalid. */
+  ariaDescribedBy?: string;
+  ariaInvalid?: boolean;
 }
 
 export default function NumberInput({
@@ -59,6 +62,8 @@ export default function NumberInput({
   step,
   optional = false,
   ariaLabel,
+  ariaDescribedBy,
+  ariaInvalid,
 }: NumberInputProps) {
   const { t } = useTranslation();
   const generatedId = useId();
@@ -70,6 +75,8 @@ export default function NumberInput({
       type="number"
       name={name}
       aria-label={label ? undefined : ariaLabel}
+      aria-describedby={ariaDescribedBy}
+      aria-invalid={ariaInvalid || undefined}
       value={value ?? ''}
       disabled={disabled}
       min={min}
