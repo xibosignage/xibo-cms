@@ -56,7 +56,7 @@ function convertMoToJson() {
       const entry = domain[key];
       const val = entry?.msgstr?.[0];
       if (val) {
-        messages[key] = normalisePlaceholders(val);
+        messages[key] = normalisePlaceholders(stripCopiedPluralSuffix(key, val));
       }
     }
 
@@ -90,6 +90,16 @@ function cleanLangDir() {
     });
     console.log(`Cleaned ${outputLangDir}`);
   }
+}
+
+// A translator who copies an i18next plural key as its own translation
+// ( e.g. "{{count}} days ago_other" ) would show the suffix in the UI.
+function stripCopiedPluralSuffix(key: string, val: string): string {
+  const suffix = /_(zero|one|two|few|many|other)$/.exec(key);
+  if (suffix && val === key) {
+    return key.slice(0, -suffix[0].length);
+  }
+  return val;
 }
 
 function normalisePlaceholders(str: string): string {
