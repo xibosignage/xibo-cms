@@ -64,7 +64,6 @@
     "leaflet-geosearch": "^4.4.0",
     "lucide-react": "^0.555.0",
     "luxon": "^3.7.2",
-    "papaparse": "^5.5.3",
     "preline": "^3.2.3",
     "react": "^19.1.1",
     "react-day-picker": "^9.13.0",
@@ -119,7 +118,7 @@
     "tsx": "^4.20.5",
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.43.0",
-    "vite": "^8.3.5",
+    "vite": "^8.3.7",
     "vitest": "^4.1.12"
   },
   "engines": {
