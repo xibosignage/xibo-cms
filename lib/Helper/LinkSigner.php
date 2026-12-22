@@ -56,17 +56,14 @@ class LinkSigner
         bool $isRequestFromPwa = false,
         ?string $baseUrl = null,
     ): string {
-        if ($baseUrl !== null) {
-            $baseUrl = rtrim($baseUrl, '/');
-        } else {
-            // Start with the base url, which should correctly account for running with a CMS_ALIAS.
-            // getBaseUrl() uses $_SERVER['SCRIPT_NAME'] to find the CMS root, but when called during
-            // a PWA request it includes /pwa in the path. Strip it here since we have no request object
-            // to pass to the entry-point stripping logic inside getBaseUrl().
-            $baseUrl = (new HttpsDetect())->getBaseUrl();
-            if ($isRequestFromPwa && str_ends_with($baseUrl, '/pwa')) {
-                $baseUrl = substr($baseUrl, 0, -4);
-            }
+        // Start with the base url, which should correctly account for running with a CMS_ALIAS.
+        // getBaseUrl() uses $_SERVER['SCRIPT_NAME'] to find the CMS root, but when called during
+        // a PWA request it includes /pwa in the path. Strip it here since we have no request object
+        // to pass to the entry-point stripping logic inside getBaseUrl(). A $baseUrl taken from the
+        // request address has it too.
+        $baseUrl = $baseUrl !== null ? rtrim($baseUrl, '/') : (new HttpsDetect())->getBaseUrl();
+        if ($isRequestFromPwa && str_ends_with($baseUrl, '/pwa')) {
+            $baseUrl = substr($baseUrl, 0, -4);
         }
         $xmdsRoot = $baseUrl . '/xmds.php';
 

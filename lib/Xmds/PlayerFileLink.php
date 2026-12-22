@@ -38,7 +38,8 @@ use Xibo\Service\LibraryStorageServiceInterface;
  * which a PWA always uses, and a Tizen or webOS player before v420.
  *
  * Links to the CMS are on $baseUrl when given, except for a PWA or a Linux player before v400, which keep their own
- * address.
+ * address. The CDN only fetches from $baseUrl, so its links are always on it, except for a PWA before
+ * PWA_CDN_ON_BASE_URL_FROM. A Linux player before v400 never gets the CDN.
  */
 class PlayerFileLink
 {
@@ -49,6 +50,9 @@ class PlayerFileLink
         'playersoftware' => LibraryAsset::PLAYER_SOFTWARE,
         'data_connector' => LibraryAsset::DATA_CONNECTOR,
     ];
+
+    /** The first PWA version that plays files from CDN links on $baseUrl when it runs on another address. */
+    private const PWA_CDN_ON_BASE_URL_FROM = 418;
 
     public function __construct(
         private readonly ConfigServiceInterface $config,
@@ -95,18 +99,23 @@ class PlayerFileLink
 
         // The CDN fetches from the CMS, so it serves the files the CMS holds locally.
         $isLocal = ($storage ?? $this->storageRegistry->get(LibraryAsset::MEDIA))->hasLocalFiles();
+        $isPwa = $isRequestFromPwa || $display->isPwa();
+        $cdnUrl = $isLocal && !$this->isLinuxBeforeV400($display) ? $this->config->getSetting('CDN_URL') : null;
+        $keepsItsOwnAddress = !empty($cdnUrl)
+            ? $isPwa && (int)$display->clientCode < self::PWA_CDN_ON_BASE_URL_FROM
+            : $isPwa || $this->keepsItsOwnAddress($display);
 
         return [
             LinkSigner::generateSignedLink(
                 $display,
                 $this->config->getApiKeyDetails()['encryptionKey'],
-                $isLocal ? $this->config->getSetting('CDN_URL') : null,
+                $cdnUrl,
                 $type,
                 $itemId,
                 $saveAs,
                 $fileType,
                 $isRequestFromPwa,
-                ($isRequestFromPwa || $this->keepsItsOwnAddress($display)) ? null : $this->baseUrl,
+                $keepsItsOwnAddress ? null : $this->baseUrl,
             ),
             false,
         ];
@@ -143,8 +152,15 @@ class PlayerFileLink
     {
         // A PWA caches each file under its xmds.php link, which is how its renderer and widgets ask for it.
         // A Linux player before v400 isn't known to follow a link to another host.
-        return $display->isPwa()
-            || ($display->clientType === 'linux' && (int)$display->clientCode < 400);
+        return $display->isPwa() || $this->isLinuxBeforeV400($display);
+    }
+
+    /**
+     * Whether $display is a Linux player before v400, which never supported the CDN.
+     */
+    private function isLinuxBeforeV400(Display $display): bool
+    {
+        return $display->clientType === 'linux' && (int)$display->clientCode < 400;
     }
 
     /**

@@ -40,6 +40,22 @@ class PlayerFileLinkTest extends TestCase
     /** @var array<string, LibraryStorageServiceInterface&MockObject> */
     private array $storages = [];
 
+    private ?string $httpHost = null;
+
+    protected function setUp(): void
+    {
+        $this->httpHost = $_SERVER['HTTP_HOST'] ?? null;
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->httpHost === null) {
+            unset($_SERVER['HTTP_HOST']);
+        } else {
+            $_SERVER['HTTP_HOST'] = $this->httpHost;
+        }
+    }
+
     private function display(string $clientType = 'android', int $clientCode = 400): Display
     {
         $display = $this->createMock(Display::class);
@@ -151,6 +167,64 @@ class PlayerFileLinkTest extends TestCase
         [$url] = $this->link(false, 'cdn.example.com/?dl=', false, 'https://acme.displays.cloud')
             ->get($this->display(), 'M', 5, '5.mp4');
 
+        $this->assertMatchesRegularExpression('#^https?://cdn\.example\.com/\?dl=#', $url);
+        $this->assertStringContainsString(urlencode('https://acme.displays.cloud/xmds.php?file=5.mp4'), $url);
+    }
+
+    public function testAPwaGetsCdnLinksOnTheBaseUrlFromV418()
+    {
+        $_SERVER['HTTP_HOST'] = 'acme.xibo.cloud';
+        $link = $this->link(false, 'cdn.example.com/?dl=', false, 'https://acme.displays.cloud');
+
+        foreach ([false, true] as $isRequestFromPwa) {
+            [$url, $isDirect] = $link->get(
+                $this->display('chromeOS', 418),
+                'P',
+                1,
+                'bundle.min.js',
+                'bundle',
+                $isRequestFromPwa
+            );
+
+            $this->assertMatchesRegularExpression('#^https?://cdn\.example\.com/\?dl=#', $url);
+            $this->assertStringContainsString(urlencode('https://acme.displays.cloud/xmds.php?file='), $url);
+            $this->assertFalse($isDirect);
+        }
+    }
+
+    public function testAPwaBeforeV418GetsCdnLinksOnItsOwnAddress()
+    {
+        $_SERVER['HTTP_HOST'] = 'acme.xibo.cloud';
+        $link = $this->link(false, 'cdn.example.com/?dl=', false, 'https://acme.displays.cloud');
+
+        foreach ([false, true] as $isRequestFromPwa) {
+            [$url] = $link->get($this->display('chromeOS', 417), 'P', 1, 'bundle.min.js', 'bundle', $isRequestFromPwa);
+
+            $this->assertMatchesRegularExpression('#^https?://cdn\.example\.com/\?dl=#', $url);
+            $this->assertStringContainsString(urlencode('://acme.xibo.cloud/xmds.php?file='), $url);
+        }
+    }
+
+    public function testAPwaFromV418KeepsItsOwnAddressWithoutTheCdn()
+    {
+        $_SERVER['HTTP_HOST'] = 'acme.xibo.cloud';
+
+        [$url] = $this->link(false, '', false, 'https://acme.displays.cloud')
+            ->get($this->display('chromeOS', 418), 'P', 1, 'bundle.min.js', 'bundle', true);
+
+        $this->assertMatchesRegularExpression('#^https?://acme\.xibo\.cloud/xmds\.php\?file=bundle\.min\.js&#', $url);
+    }
+
+    public function testALinuxPlayerBeforeV400NeverGetsTheCdn()
+    {
+        $_SERVER['HTTP_HOST'] = 'acme.xibo.cloud';
+        $link = $this->link(false, 'cdn.example.com/?dl=', false, 'https://acme.displays.cloud');
+
+        [$url, $isDirect] = $link->get($this->display('linux', 399), 'M', 5, '5.mp4');
+        $this->assertMatchesRegularExpression('#^https?://acme\.xibo\.cloud/xmds\.php\?file=5\.mp4&#', $url);
+        $this->assertFalse($isDirect);
+
+        [$url] = $link->get($this->display('linux', 400), 'M', 5, '5.mp4');
         $this->assertMatchesRegularExpression('#^https?://cdn\.example\.com/\?dl=#', $url);
         $this->assertStringContainsString(urlencode('https://acme.displays.cloud/xmds.php?file=5.mp4'), $url);
     }
