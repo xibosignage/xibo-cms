@@ -26,7 +26,11 @@ import { z } from 'zod';
 
 import type { DatasetColumn } from '@/types/datasetColumn';
 
-export const getDatasetSchema = (t: TFunction, datasetHardRowLimit = 0) =>
+export const getDatasetSchema = (
+  t: TFunction,
+  datasetHardRowLimit = 0,
+  { hasSavedUsername = false, isServerChanged = false } = {},
+) =>
   z
     .object({
       dataSet: z
@@ -78,12 +82,33 @@ export const getDatasetSchema = (t: TFunction, datasetHardRowLimit = 0) =>
         }
 
         const requiresAuth = ['basic', 'digest', 'ntlm'].includes(data.authentication || '');
-        if (requiresAuth && (!data.username || data.username.trim() === '')) {
+        const keepsUsername = hasSavedUsername && data.username === undefined && !isServerChanged;
+        if (requiresAuth && !keepsUsername && !data.username?.trim()) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             message: t('Username is required for this authentication type.'),
             path: ['username'],
           });
+        }
+
+        // Saved values are only kept for the server they were saved for.
+        if (isServerChanged) {
+          if (data.authentication !== 'none' && data.password === undefined) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: t('The URI points to a different server, please enter the password again.'),
+              path: ['password'],
+            });
+          }
+          if (data.customHeaders === undefined) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: t(
+                'The URI points to a different server, please enter the custom headers again or clear them.',
+              ),
+              path: ['customHeaders'],
+            });
+          }
         }
 
         if (datasetHardRowLimit > 0 && (data.rowLimit ?? 0) > datasetHardRowLimit) {

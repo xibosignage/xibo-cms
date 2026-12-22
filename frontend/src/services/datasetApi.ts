@@ -21,9 +21,6 @@
  * Xibo Signage Ltd. See https://xibosignage.com/terms
  */
 
-import axios from 'axios';
-
-import { withPublicPath } from '@/config/publicPath';
 import http from '@/lib/api';
 import type {
   Dataset,
@@ -153,9 +150,10 @@ export interface UpdateDatasetRequest {
   uri: string;
   postData: string;
   authentication: DatasetConnectorAuth;
-  username: string;
-  password: string;
-  customHeaders: string;
+  /** Undefined isn't sent and keeps the saved value, an empty string clears it. */
+  username?: string;
+  password?: string;
+  customHeaders?: string;
   userAgent: string;
   sourceId: '1' | '2';
   dataRoot: string;
@@ -347,7 +345,9 @@ export async function importDatasetCsv(
 }
 
 export async function testRemoteDataset(payload: UpdateDatasetRequest) {
-  const response = await axios.post(withPublicPath('dataset/remote/test'), payload);
+  const response = await http.post('/dataset/remote/test', payload, {
+    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+  });
   return response.data;
 }
 

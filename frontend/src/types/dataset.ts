@@ -48,9 +48,8 @@ export interface Dataset {
   uri: string;
   postData: string;
   authentication: DatasetConnectorAuth;
-  username: string;
-  password: string;
-  customHeaders: string;
+  hasRemoteAuth: boolean;
+  hasCustomHeaders: boolean;
   userAgent: string;
   refreshRate: number;
   clearRate: number;

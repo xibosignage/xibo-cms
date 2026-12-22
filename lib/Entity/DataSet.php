@@ -53,7 +53,9 @@ use Xibo\Widget\Definition\Sql;
 #[OA\Schema]
 class DataSet implements \JsonSerializable
 {
-    use EntityTrait;
+    use EntityTrait {
+        jsonSerialize as private entityJsonSerialize;
+    }
 
     /**
      * @var int
@@ -164,19 +166,16 @@ class DataSet implements \JsonSerializable
     /**
      * @var string
      */
-    #[OA\Property(description: "Username to authenticate with")]
     public $username;
 
     /**
      * @var string
      */
-    #[OA\Property(description: "Corresponding password")]
     public $password;
 
     /**
      * @var string
      */
-    #[OA\Property(description: "Comma separated string of custom HTTP headers")]
     public $customHeaders;
 
     /**
@@ -335,6 +334,38 @@ class DataSet implements \JsonSerializable
         $this->dataSetColumnFactory = $dataSetColumnFactory;
         $this->permissionFactory = $permissionFactory;
         $this->displayNotifyService = $displayNotifyService;
+        $this->excludeProperty('username');
+        $this->excludeProperty('password');
+        $this->excludeProperty('customHeaders');
+    }
+
+    #[OA\Property(
+        property: 'hasRemoteAuth',
+        description: 'Does this DataSet have a saved username or password?',
+        type: 'boolean'
+    )]
+    public function hasRemoteAuth(): bool
+    {
+        return (string)$this->username !== '' || (string)$this->password !== '';
+    }
+
+    #[OA\Property(
+        property: 'hasCustomHeaders',
+        description: 'Does this DataSet have saved custom HTTP headers?',
+        type: 'boolean'
+    )]
+    public function hasCustomHeaders(): bool
+    {
+        return (string)$this->customHeaders !== '';
+    }
+
+    public function jsonSerialize(): array
+    {
+        $json = $this->entityJsonSerialize();
+        $json['hasRemoteAuth'] = $this->hasRemoteAuth();
+        $json['hasCustomHeaders'] = $this->hasCustomHeaders();
+
+        return $json;
     }
 
     /**

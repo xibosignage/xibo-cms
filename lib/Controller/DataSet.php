@@ -23,10 +23,14 @@
  */
 namespace Xibo\Controller;
 
+use GuzzleHttp\Psr7\Exception\MalformedUriException;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriComparator;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Http\Response as Response;
 use Slim\Http\ServerRequest as Request;
+use Xibo\Entity\DataSet as DataSetEntity;
 use Xibo\Event\DataConnectorScriptRequestEvent;
 use Xibo\Event\FolderTouchEvent;
 use Xibo\Event\DataConnectorSourceRequestEvent;
@@ -45,6 +49,7 @@ use Xibo\Support\Exception\DuplicateEntityException;
 use Xibo\Support\Exception\GeneralException;
 use Xibo\Support\Exception\InvalidArgumentException;
 use Xibo\Support\Exception\NotFoundException;
+use Xibo\Support\Sanitizer\SanitizerInterface;
 
 /**
  * Class DataSet
@@ -555,11 +560,19 @@ class DataSet extends Base
                         description: 'HTTP Authentication method None|Basic|Digest',
                         type: 'string'
                     ),
-                    new OA\Property(property: 'username', description: 'HTTP Authentication User Name', type: 'string'),
-                    new OA\Property(property: 'password', description: 'HTTP Authentication Password', type: 'string'),
+                    new OA\Property(
+                        property: 'username',
+                        description: 'HTTP Authentication User Name. Leave out to keep the saved value, send empty to clear it. Required again if the URI changes to a different server.', // phpcs:ignore
+                        type: 'string'
+                    ),
+                    new OA\Property(
+                        property: 'password',
+                        description: 'HTTP Authentication Password. Leave out to keep the saved value, send empty to clear it. Required again if the URI changes to a different server.', // phpcs:ignore
+                        type: 'string'
+                    ),
                     new OA\Property(
                         property: 'customHeaders',
-                        description: 'Comma separated string of custom HTTP headers',
+                        description: 'Comma separated string of custom HTTP headers. Leave out to keep the saved value, send empty to clear it. Required again if the URI changes to a different server.', // phpcs:ignore
                         type: 'string'
                     ),
                     new OA\Property(property: 'userAgent', description: 'Custom user Agent value', type: 'string'),
@@ -691,12 +704,11 @@ class DataSet extends Base
 
         if ($dataSet->isRemote === 1) {
             $dataSet->method = $sanitizedParams->getString('method');
+            $storedUri = $dataSet->uri;
             $dataSet->uri = $sanitizedParams->getString('uri');
             $dataSet->postData = trim($sanitizedParams->getString('postData'));
             $dataSet->authentication = $sanitizedParams->getString('authentication');
-            $dataSet->username = $sanitizedParams->getString('username');
-            $dataSet->password = $sanitizedParams->getString('password');
-            $dataSet->customHeaders = $sanitizedParams->getString('customHeaders');
+            $this->setRemoteCredentials($dataSet, $storedUri, $sanitizedParams);
             $dataSet->userAgent = $sanitizedParams->getString('userAgent');
             $dataSet->refreshRate = $sanitizedParams->getInt('refreshRate');
             $dataSet->clearRate = $sanitizedParams->getInt('clearRate');
@@ -1303,17 +1315,21 @@ class DataSet extends Base
 
         if ($testDataSetId !== null && $testDataSetId > 0) {
             $dataSet = $this->dataSetFactory->getById($testDataSetId);
+
+            if (!$this->getUser()->checkEditable($dataSet)) {
+                throw new AccessDeniedException();
+            }
         } else {
             $dataSet = $this->dataSetFactory->createEmpty();
         }
 
         $dataSet->dataSet = $sanitizedParams->getString('dataSet');
         $dataSet->method = $sanitizedParams->getString('method');
+        $storedUri = $dataSet->uri;
         $dataSet->uri = $sanitizedParams->getString('uri');
         $dataSet->postData = $sanitizedParams->getString('postData');
         $dataSet->authentication = $sanitizedParams->getString('authentication');
-        $dataSet->username = $sanitizedParams->getString('username');
-        $dataSet->password = $sanitizedParams->getString('password');
+        $this->setRemoteCredentials($dataSet, $storedUri, $sanitizedParams);
         $dataSet->dataRoot = $sanitizedParams->getString('dataRoot');
         $dataSet->sourceId = $sanitizedParams->getInt('sourceId');
         $dataSet->ignoreFirstRow = $sanitizedParams->getCheckbox('ignoreFirstRow');
@@ -1424,6 +1440,57 @@ class DataSet extends Base
             $tempFileName,
             $this->sanitizeFileName($dataSet->dataSet) . '.csv'
         )->withHeader('Content-Type', 'text/csv;charset=utf-8'));
+    }
+
+    /**
+     * Set the credentials for a remote DataSet. A field which isn't provided (or is null) keeps its saved value, and
+     * an empty string clears it. Saved values are only kept for the server they were saved for.
+     * @throws InvalidArgumentException
+     */
+    private function setRemoteCredentials(
+        DataSetEntity $dataSet,
+        ?string $storedUri,
+        SanitizerInterface $sanitizedParams
+    ): void {
+        $fields = ['username', 'password', 'customHeaders'];
+        $authentication = strtolower((string)$dataSet->authentication);
+
+        if ($authentication === '' || $authentication === 'none') {
+            $dataSet->username = null;
+            $dataSet->password = null;
+            $fields = ['customHeaders'];
+        } elseif ($authentication === 'bearer') {
+            $dataSet->username = null;
+            $fields = ['password', 'customHeaders'];
+        }
+
+        $isSameServer = $this->isSameServer($storedUri, $dataSet->uri);
+
+        foreach ($fields as $field) {
+            if ($sanitizedParams->getParam($field) !== null) {
+                $dataSet->$field = $sanitizedParams->getString($field);
+            } elseif (!$isSameServer && (string)$dataSet->$field !== '') {
+                throw new InvalidArgumentException(
+                    __('The URI points to a different server, please enter the authentication details and custom headers again.'), // phpcs:ignore
+                    $field
+                );
+            }
+        }
+    }
+
+    private function isSameServer(?string $storedUri, ?string $uri): bool
+    {
+        if ($storedUri === $uri) {
+            return true;
+        }
+
+        try {
+            $stored = new Uri((string)$storedUri);
+
+            return $stored->getHost() !== '' && !UriComparator::isCrossOrigin($stored, new Uri((string)$uri));
+        } catch (MalformedUriException) {
+            return false;
+        }
     }
 
     /**

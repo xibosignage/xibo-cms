@@ -74,6 +74,8 @@ type DatasetFormErrors = {
   code?: string;
   uri?: string;
   username?: string;
+  password?: string;
+  customHeaders?: string;
   rowLimit?: string;
 };
 
@@ -107,6 +109,23 @@ const DEFAULT_DRAFT: UpdateDatasetRequest = {
   limitPolicy: 'stop',
 };
 
+const hasSavedUsername = (data?: Dataset | null): boolean =>
+  !!data?.hasRemoteAuth && ['basic', 'digest', 'ntlm'].includes(data.authentication);
+
+const hasSavedPassword = (data?: Dataset | null): boolean =>
+  hasSavedUsername(data) || (!!data?.hasRemoteAuth && data.authentication === 'bearer');
+
+const isSameServer = (savedUri: string, uri: string): boolean => {
+  if (savedUri === uri) {
+    return true;
+  }
+  try {
+    return new URL(savedUri).origin === new URL(uri).origin;
+  } catch {
+    return false;
+  }
+};
+
 const createDraftFromData = (
   data?: Dataset | null,
   defaultFolderId?: number,
@@ -130,9 +149,9 @@ const createDraftFromData = (
     uri: data.uri ?? '',
     postData: data.postData ?? '',
     authentication: (data.authentication || 'none') as DatasetConnectorAuth,
-    username: data.username ?? '',
-    password: data.password ?? '',
-    customHeaders: data.customHeaders ?? '',
+    username: hasSavedUsername(data) ? undefined : '',
+    password: hasSavedPassword(data) ? undefined : '',
+    customHeaders: data.hasCustomHeaders ? undefined : '',
     userAgent: data.userAgent ?? '',
     sourceId: data.sourceId ? (String(data.sourceId) as '1' | '2') : '1',
     dataRoot: data.dataRoot ?? '',
@@ -251,12 +270,24 @@ export default function AddAndEditDatasetModal({
     return res.rows[0]?.dataSet ?? '';
   };
 
+  const isServerChanged = type === 'edit' && !isSameServer(data?.uri ?? '', draft.uri);
+  const keepPlaceholder = t('Saved, leave blank to keep');
+  const isClearingHeaders = !!data?.hasCustomHeaders && draft.customHeaders === '';
+
   const handleTestRemoteData = () => {
     setTestResult(t('Testing...'));
 
     startTestTransition(async () => {
       try {
         const response = await testRemoteDataset(draft);
+
+        if (response.success === false) {
+          setTestResult(
+            response.message || t('An error occurred while testing the remote dataset.'),
+          );
+          return;
+        }
+
         let displayData = response.data.data;
 
         if (!response.data.success || !response.data.data?.entries) {
@@ -266,7 +297,10 @@ export default function AddAndEditDatasetModal({
         setTestResult(JSON.stringify(displayData, null, 3));
       } catch (err: unknown) {
         console.error('Remote test failed:', err);
-        setTestResult(t('An error occurred while testing the remote dataset.'));
+        setTestResult(
+          (isAxiosError(err) && err.response?.data?.message) ||
+            t('An error occurred while testing the remote dataset.'),
+        );
       }
     });
   };
@@ -296,7 +330,10 @@ export default function AddAndEditDatasetModal({
   }, [data, isOpen, defaultFolderId]);
 
   const handleSave = () => {
-    const schema = getDatasetSchema(t, datasetHardRowLimit);
+    const schema = getDatasetSchema(t, datasetHardRowLimit, {
+      hasSavedUsername: hasSavedUsername(data),
+      isServerChanged,
+    });
     const result = schema.safeParse(draft);
 
     if (!result.success) {
@@ -308,12 +345,20 @@ export default function AddAndEditDatasetModal({
         code: fieldErrors.code?.[0],
         uri: fieldErrors.uri?.[0],
         username: fieldErrors.username?.[0],
+        password: fieldErrors.password?.[0],
+        customHeaders: fieldErrors.customHeaders?.[0],
         rowLimit: fieldErrors.rowLimit?.[0],
       });
 
       if (fieldErrors.dataSet || fieldErrors.description || fieldErrors.code) {
         setActiveTab('general');
-      } else if (draft.isRemote && (fieldErrors.uri || fieldErrors.username)) {
+      } else if (
+        draft.isRemote &&
+        (fieldErrors.uri ||
+          fieldErrors.username ||
+          fieldErrors.password ||
+          fieldErrors.customHeaders)
+      ) {
         setActiveTab(fieldErrors.uri ? 'remote' : 'auth');
       } else if (draft.isRemote && fieldErrors.rowLimit) {
         setActiveTab('advanced');
@@ -631,10 +676,13 @@ export default function AddAndEditDatasetModal({
                   name="username"
                   label={t('Username')}
                   helpText={t('Enter the authentication Username')}
-                  value={draft.username}
+                  placeholder={
+                    hasSavedUsername(data) && !isServerChanged ? keepPlaceholder : undefined
+                  }
+                  value={draft.username ?? ''}
                   error={formErrors.username}
                   onChange={(val) => {
-                    updateDraft('username', val);
+                    updateDraft('username', val || (hasSavedUsername(data) ? undefined : ''));
                     clearError('username');
                   }}
                 />
@@ -646,20 +694,53 @@ export default function AddAndEditDatasetModal({
                   label={t('Password')}
                   helpText={t('Corresponding Password')}
                   type="password"
-                  value={draft.password}
-                  onChange={(val) => updateDraft('password', val)}
+                  placeholder={
+                    hasSavedPassword(data) && !isServerChanged ? keepPlaceholder : undefined
+                  }
+                  value={draft.password ?? ''}
+                  error={formErrors.password}
+                  onChange={(val) => {
+                    updateDraft('password', val || (hasSavedPassword(data) ? undefined : ''));
+                    clearError('password');
+                  }}
                 />
               )}
 
               <TextInput
                 name="customHeaders"
                 label={t('Custom Headers')}
-                helpText={t(
-                  'Comma separated string of custom HTTP headers in headerName:headerValue format.',
-                )}
-                placeholder={t('Enter Custom Headers')}
-                value={draft.customHeaders}
-                onChange={(val) => updateDraft('customHeaders', val)}
+                helpText={
+                  isClearingHeaders
+                    ? t('The saved custom headers will be removed when you save.')
+                    : t(
+                        'Comma separated string of custom HTTP headers in headerName:headerValue format.',
+                      )
+                }
+                placeholder={
+                  data?.hasCustomHeaders && !isClearingHeaders && !isServerChanged
+                    ? keepPlaceholder
+                    : t('Enter Custom Headers')
+                }
+                value={draft.customHeaders ?? ''}
+                error={formErrors.customHeaders}
+                onChange={(val) => {
+                  updateDraft('customHeaders', val || (data?.hasCustomHeaders ? undefined : ''));
+                  clearError('customHeaders');
+                }}
+                suffix={
+                  data?.hasCustomHeaders ? (
+                    <button
+                      type="button"
+                      className="h-full px-3 text-sm font-semibold text-xibo-blue-600 hover:text-xibo-blue-800"
+                      onClick={() => {
+                        updateDraft('customHeaders', isClearingHeaders ? undefined : '');
+                        clearError('customHeaders');
+                      }}
+                    >
+                      {isClearingHeaders ? t('Undo') : t('Clear')}
+                    </button>
+                  ) : undefined
+                }
               />
 
               <TextInput
