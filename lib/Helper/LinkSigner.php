@@ -121,6 +121,44 @@ class LinkSigner
     }
 
     /**
+     * Checks the signature of an xmds.php link against each of the given hosts. A link is made on the address
+     * displays are given, or on the address of the request, so more than one host can be right.
+     *
+     * @param string[] $hosts
+     * @param array $params the query parameters of the link
+     */
+    public static function isValidXmdsLink(array $hosts, array $params, string $encryptionKey): bool
+    {
+        $signature = $params['X-Amz-Signature'] ?? '';
+        if (!is_string($signature) || $signature === '') {
+            return false;
+        }
+
+        $resource = self::getXmdsResource(
+            $params['file'] ?? '',
+            $params['displayId'] ?? '',
+            $params['type'] ?? '',
+            $params['itemId'] ?? '',
+            $params['fileType'] ?? null,
+        );
+        $expires = (int)($params['X-Amz-Expires'] ?? 0);
+        $date = $params['X-Amz-Date'] ?? null;
+
+        foreach ($hosts as $host) {
+            if (!is_string($host) || $host === '') {
+                continue;
+            }
+
+            $calculated = self::getSignature($host, $resource, $expires, $encryptionKey, $date, true);
+            if (hash_equals($calculated, $signature)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * When a direct storage link handed to $display expires: two collect intervals from now, kept between 10 minutes
      * and 6 days.
      */

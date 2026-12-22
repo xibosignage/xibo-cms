@@ -136,45 +136,40 @@ if (isset($_GET['file'])) {
 
     // Check nonce, output appropriate headers, log bandwidth and stop.
     try {
-        if (!isset($_REQUEST['displayId']) || !isset($_REQUEST['type']) || !isset($_REQUEST['itemId'])) {
+        // Every value comes from the link query, so the values that are checked are the values that are used.
+        if (!isset($_GET['displayId']) || !isset($_GET['type']) || !isset($_GET['itemId'])) {
             $logger->error('HTTP GetFile: Missing params');
             throw new NotFoundException(__('Missing params'));
         }
 
-        $displayId = intval($_REQUEST['displayId']);
+        $displayId = intval($_GET['displayId']);
 
         // Has the URL expired
-        if (time() > $_REQUEST['X-Amz-Expires']) {
+        if (time() > ($_GET['X-Amz-Expires'] ?? 0)) {
             $logger->error('HTTP GetFile: Access denied: Pre-signed S3 URL expired');
             throw new NotFoundException(__('Expired'));
         }
 
-        // Validate the URL.
+        // Validate the URL. A link is made on the address displays are given, or on the address of this request for
+        // a PWA or a Linux player before v400 (PlayerFileLink), so both are checked.
         $encryptionKey = $container->get('configService')->getApiKeyDetails()['encryptionKey'];
-        $signature = $_REQUEST['X-Amz-Signature'];
-        $calculatedSignature = \Xibo\Helper\LinkSigner::getSignature(
-            parse_url(\Xibo\Xmds\Wsdl::getRoot(), PHP_URL_HOST),
-            \Xibo\Helper\LinkSigner::getXmdsResource(
-                $_GET['file'],
-                $_REQUEST['displayId'],
-                $_REQUEST['type'],
-                $_REQUEST['itemId'],
-                $_REQUEST['fileType'] ?? null,
-            ),
-            $_REQUEST['X-Amz-Expires'],
-            $encryptionKey,
-            $_REQUEST['X-Amz-Date'],
-            true,
+        $hosts = [parse_url(\Xibo\Xmds\Wsdl::getRoot(), PHP_URL_HOST)];
+        $linkBaseUrl = \Xibo\Xmds\PlayerFileLink::getBaseUrl(
+            $container->get('configService'),
+            $container->get('dispatcher')
         );
+        if ($linkBaseUrl !== null) {
+            $hosts[] = parse_url($linkBaseUrl, PHP_URL_HOST);
+        }
 
-        if ($signature !== $calculatedSignature) {
+        if (!\Xibo\Helper\LinkSigner::isValidXmdsLink($hosts, $_GET, $encryptionKey)) {
             $logger->error('HTTP GetFile: Invalid URL');
             throw new NotFoundException(__('Invalid URL'));
         }
 
         /** @var \Xibo\Factory\RequiredFileFactory $requiredFileFactory */
         $requiredFileFactory = $container->get('requiredFileFactory');
-        $file = $requiredFileFactory->resolveRequiredFileFromRequest($_REQUEST);
+        $file = $requiredFileFactory->resolveRequiredFileFromRequest($_GET);
 
         // Check that we've not used all of our bandwidth already (if we have an allowance)
         if ($container->get('bandwidthFactory')->isBandwidthExceeded(

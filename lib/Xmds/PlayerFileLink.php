@@ -24,7 +24,9 @@
 
 namespace Xibo\Xmds;
 
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Xibo\Entity\Display;
+use Xibo\Helper\CanonicalUrl;
 use Xibo\Helper\LinkSigner;
 use Xibo\Service\ConfigServiceInterface;
 use Xibo\Service\LibraryAsset;
@@ -53,6 +55,16 @@ class PlayerFileLink
         private readonly LibraryStorageRegistryInterface $storageRegistry,
         private readonly ?string $baseUrl = null
     ) {
+    }
+
+    /**
+     * Returns the CMS address that displays are given links on, or null to keep the address of the request.
+     */
+    public static function getBaseUrl(ConfigServiceInterface $config, EventDispatcherInterface $dispatcher): ?string
+    {
+        $linkBaseUrl = CanonicalUrl::get($config);
+
+        return $linkBaseUrl;
     }
 
     /**

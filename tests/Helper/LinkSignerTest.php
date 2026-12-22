@@ -24,6 +24,7 @@
 
 namespace Xibo\Tests\Helper;
 
+use PHPUnit\Framework\Attributes\BackupGlobals;
 use PHPUnit\Framework\TestCase;
 use Xibo\Entity\Display;
 use Xibo\Helper\LinkSigner;
@@ -121,6 +122,68 @@ class LinkSignerTest extends TestCase
         $this->assertFalse($verify(['itemId' => '4']), 'another item');
         $this->assertFalse($verify(['fileType' => 'fontCss']), 'another file type');
         $this->assertFalse($verify(['file' => 'other.ttf']), 'another file');
+    }
+
+    public function testAnXmdsLinkIsValidOnTheHostItWasMadeOn()
+    {
+        // Made on the address displays are given, then requested under another host.
+        $url = LinkSigner::generateSignedLink(
+            $this->display(300),
+            'secret',
+            null,
+            'M',
+            5,
+            '5.mp4',
+            null,
+            false,
+            'https://acme.xibo.cloud'
+        );
+        parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
+
+        $this->assertTrue(
+            LinkSigner::isValidXmdsLink(['acme-cms.internal', 'acme.xibo.cloud'], $query, 'secret'),
+            'checked against the address displays are given as well as the request host'
+        );
+        $this->assertFalse(
+            LinkSigner::isValidXmdsLink(['acme-cms.internal'], $query, 'secret'),
+            'checked against the request host only'
+        );
+    }
+
+    #[BackupGlobals(true)]
+    public function testAnXmdsLinkIsValidOnTheRequestHost()
+    {
+        // A PWA's link is made on the address of the request.
+        $_SERVER['HTTP_HOST'] = '192.168.1.50';
+        $_SERVER['SCRIPT_NAME'] = '/xmds.php';
+        $url = LinkSigner::generateSignedLink($this->display(300), 'secret', null, 'M', 5, '5.mp4', null, true);
+        parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
+
+        $this->assertSame('192.168.1.50', parse_url($url, PHP_URL_HOST));
+        $this->assertTrue(LinkSigner::isValidXmdsLink(['192.168.1.50', 'acme.xibo.cloud'], $query, 'secret'));
+    }
+
+    public function testAnXmdsLinkIsRefusedOnAnotherHostOrWithAnotherKey()
+    {
+        $url = LinkSigner::generateSignedLink(
+            $this->display(300),
+            'secret',
+            null,
+            'M',
+            5,
+            '5.mp4',
+            null,
+            false,
+            'https://acme.xibo.cloud'
+        );
+        parse_str((string)parse_url($url, PHP_URL_QUERY), $query);
+
+        $this->assertFalse(LinkSigner::isValidXmdsLink(['other.xibo.cloud'], $query, 'secret'), 'another host');
+        $this->assertFalse(LinkSigner::isValidXmdsLink(['acme.xibo.cloud'], $query, 'other'), 'another key');
+        $this->assertFalse(LinkSigner::isValidXmdsLink([], $query, 'secret'), 'no host');
+
+        unset($query['X-Amz-Signature']);
+        $this->assertFalse(LinkSigner::isValidXmdsLink(['acme.xibo.cloud'], $query, 'secret'), 'no signature');
     }
 
     public function testXmdsLinksLastTenMinutesWhateverTheCollectInterval()
