@@ -26,13 +26,17 @@ namespace Xibo\Factory;
 
 use Xibo\Entity\MenuBoardCategory;
 use Xibo\Entity\MenuBoardProduct;
+use Xibo\Entity\User;
 use Xibo\Support\Exception\NotFoundException;
 
 class MenuBoardCategoryFactory extends BaseFactory
 {
     public function __construct(
+        User $user,
+        UserFactory $userFactory,
         private readonly MenuBoardProductOptionFactory $menuBoardProductOptionFactory,
     ) {
+        $this->setAclDependencies($user, $userFactory);
     }
 
     public function createEmpty(): MenuBoardCategory
@@ -271,7 +275,19 @@ class MenuBoardCategoryFactory extends BaseFactory
                `menu_product`.`code`
             ';
 
-        $body = ' FROM menu_product WHERE 1 = 1  ';
+        $body = ' FROM menu_product
+                     INNER JOIN `menu_board` ON `menu_board`.menuId = `menu_product`.menuId
+                  WHERE 1 = 1 ';
+
+        $this->viewPermissionSql(
+            'Xibo\Entity\MenuBoard',
+            $body,
+            $params,
+            '`menu_board`.menuId',
+            '`menu_board`.userId',
+            $filterBy,
+            '`menu_board`.permissionsFolderId'
+        );
 
         if ($sanitizedFilter->getInt('menuProductId') !== null) {
             $body .= ' AND `menu_product`.`menuProductId` = :menuProductId ';

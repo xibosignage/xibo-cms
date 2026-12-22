@@ -268,6 +268,8 @@ class Factories
             },
             'menuBoardCategoryFactory' => function (ContainerInterface $c) {
                 $repository = new \Xibo\Factory\MenuBoardCategoryFactory(
+                    $c->get('user'),
+                    $c->get('userFactory'),
                     $c->get('menuBoardProductOptionFactory')
                 );
                 $repository->useBaseDependenciesService($c->get('RepositoryBaseDependenciesService'));

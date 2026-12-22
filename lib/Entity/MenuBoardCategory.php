@@ -141,6 +141,7 @@ class MenuBoardCategory implements \JsonSerializable
     public function getProducts(?array $sort = null): array
     {
         return $this->menuCategoryFactory->getProductData($sort, [
+            'disableUserCheck' => 1,
             'menuCategoryId' => $this->menuCategoryId
         ]);
     }
@@ -151,6 +152,7 @@ class MenuBoardCategory implements \JsonSerializable
     public function getAvailableProducts(?array $sort = null): array
     {
         return $this->menuCategoryFactory->getProductData($sort, [
+            'disableUserCheck' => 1,
             'menuCategoryId' => $this->menuCategoryId,
             'availability' => 1
         ]);

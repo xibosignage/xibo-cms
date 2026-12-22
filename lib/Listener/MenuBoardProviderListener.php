@@ -81,6 +81,7 @@ class MenuBoardProviderListener
 
         // Build a filter
         $filter = [
+            'disableUserCheck' => 1,
             'menuId' => $menuId,
         ];
 

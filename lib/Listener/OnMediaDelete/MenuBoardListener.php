@@ -62,7 +62,12 @@ class MenuBoardListener
             $affectedMenuIds[$category->menuId] = true;
         }
 
-        foreach ($this->menuBoardCategoryFactory->getProductData(null, ['mediaId' => $media->mediaId]) as $product) {
+        $products = $this->menuBoardCategoryFactory->getProductData(null, [
+            'disableUserCheck' => 1,
+            'mediaId' => $media->mediaId,
+        ]);
+
+        foreach ($products as $product) {
             $product->mediaId = null;
             $product->save();
             $affectedMenuIds[$product->menuId] = true;

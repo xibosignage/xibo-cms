@@ -252,7 +252,7 @@ class MenuBoardCategory extends Base
         $menuBoardCategory = $this->menuBoardCategoryFactory->getById($id);
         $menuBoard = $this->menuBoardFactory->getByMenuCategoryId($id);
 
-        if (!$this->getUser()->checkViewable($menuBoard)) {
+        if (!$this->getUser()->checkEditable($menuBoard)) {
             throw new AccessDeniedException();
         }
 
