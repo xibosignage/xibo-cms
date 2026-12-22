@@ -38,7 +38,8 @@ class Csp implements Middleware
 {
     public function __construct(
         private readonly ContainerInterface $container,
-        private readonly bool $preventFraming = true
+        private readonly bool $preventFraming = true,
+        private readonly bool $sandbox = false
     ) {
     }
 
@@ -62,6 +63,11 @@ class Csp implements Middleware
 
         if ($this->preventFraming) {
             $csp .= ' frame-ancestors \'self\';';
+        }
+
+        // Sandbox the document even when it is opened top-level, so its scripts run in a null origin
+        if ($this->sandbox) {
+            $csp .= ' sandbox allow-scripts;';
         }
 
         // Store it for use in the stack if needed

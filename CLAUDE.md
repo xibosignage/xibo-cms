@@ -455,6 +455,8 @@ Widget options of type `code`, `richText`, and the `embedded` widget's `embedHtm
 
 Every widget-render context wraps the rendered output in `<iframe sandbox="allow-scripts">` (without `allow-same-origin`), giving the content a null opaque origin. Scripts inside cannot reach the parent CMS's cookies, localStorage, or DOM. Verified consistent across `views/notification-form-show.twig`, `views/module-html-preview.twig`, `views/dataset-data-connector-page.twig`, `views/notification-interrupt.twig`, `ui/src/core/xibo-cms.js`, `ui/src/templates/viewer-layout-preview.hbs`.
 
+The preview app (`web/preview/index.php`) also sends `Content-Security-Policy: sandbox allow-scripts` on every routed response (`Csp` middleware, `$sandbox = true`; error responses come from the error middleware outside it and don't get the header, which is fine as they hold no widget HTML), so a preview URL opened top-level (the campaign preview's full-screen link, the mini player's new-tab button, a pasted signed URL) is still null-origin. Don't remove it.
+
 When extending widget rendering:
 
 - **Do not** try to escape widget HTML options — that would break the legitimate use case.

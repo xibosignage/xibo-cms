@@ -85,7 +85,9 @@ $app->add(new \Xibo\Middleware\Log($app));
 $app->add(new \Xibo\Middleware\State($app));
 $app->add(new \Xibo\Middleware\Storage($app));
 $app->add(new \Xibo\Middleware\Xmr($app));
-$app->add(new \Xibo\Middleware\Csp($app->getContainer(), false));
+// Sandbox every routed preview response, so widget HTML opened in its own tab can't reach the CMS origin.
+// Error responses are built outside this middleware and don't get it, which is fine: they hold no widget HTML.
+$app->add(new \Xibo\Middleware\Csp($app->getContainer(), false, true));
 $app->add(TwigMiddleware::createFromContainer($app));
 $app->addRoutingMiddleware();
 $app->add(new \Xibo\Middleware\TrailingSlashMiddleware($app));
