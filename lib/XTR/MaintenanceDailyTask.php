@@ -187,13 +187,21 @@ class MaintenanceDailyTask implements TaskInterface
         $maxage = $this->config->getSetting('MAINTENANCE_LOG_MAXAGE');
         if ($maxage != 0) {
             // Run this in the log handler so that we share the same connection and don't deadlock.
-            DatabaseLogHandler::tidyLogs(
-                Carbon::now()
-                    ->subDays(intval($maxage))
-                    ->format(DateFormatHelper::getSystemFormat())
-            );
+            try {
+                $deleted = DatabaseLogHandler::tidyLogs(
+                    Carbon::now()
+                        ->subDays(intval($maxage))
+                        ->format(DateFormatHelper::getSystemFormat())
+                );
 
-            $this->runMessage .= ' - ' . __('Done') . PHP_EOL . PHP_EOL;
+                $this->runMessage .= ' - ' . sprintf(__('Deleted %d log rows'), $deleted) . PHP_EOL . PHP_EOL;
+            } catch (\PDOException $exception) {
+                $this->getLogger()->error('tidyLogs: failed, e = ' . $exception->getMessage());
+                $this->runMessage .= ' - ' . __('Failed, see the log') . PHP_EOL . PHP_EOL;
+            }
+
+            // The main connection sat idle while the tidy ran, and the server may have closed it.
+            $this->store->select('SELECT 1', [], 'default', true);
         } else {
             $this->runMessage .= ' - ' . __('Disabled') . PHP_EOL . PHP_EOL;
         }

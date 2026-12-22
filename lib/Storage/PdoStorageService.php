@@ -229,7 +229,7 @@ class PdoStorageService implements StorageServiceInterface
 
             $errorCode = $PDOException->errorInfo[1] ?? $PDOException->getCode();
 
-            if ($errorCode != 2006) {
+            if (!$this->isLostConnection($errorCode)) {
                 throw $PDOException;
             } else {
                 $this->close($connection);
@@ -277,7 +277,7 @@ class PdoStorageService implements StorageServiceInterface
 
             $errorCode = $PDOException->errorInfo[1] ?? $PDOException->getCode();
 
-            if ($errorCode != 2006) {
+            if (!$this->isLostConnection($errorCode)) {
                 throw $PDOException;
             } else {
                 $this->close($connection);
@@ -328,7 +328,7 @@ class PdoStorageService implements StorageServiceInterface
 
             $errorCode = $PDOException->errorInfo[1] ?? $PDOException->getCode();
 
-            if ($errorCode != 2006) {
+            if (!$this->isLostConnection($errorCode)) {
                 throw $PDOException;
             } else {
                 $this->close($connection);
@@ -379,7 +379,7 @@ class PdoStorageService implements StorageServiceInterface
                 throw $PDOException;
             }
 
-            if ($errorCode != 2006) {
+            if (!$this->isLostConnection($errorCode)) {
                 throw $PDOException;
             } else {
                 $this->close($connection);
@@ -593,6 +593,15 @@ class PdoStorageService implements StorageServiceInterface
             ));
         }
         unset(self::$afterCommit[$name]);
+    }
+
+    /**
+     * MySQL error codes for a connection the server has closed: 2006 "server has gone away" and, from MySQL 8.0.24,
+     * 4031 "disconnected by the server because of inactivity".
+     */
+    private function isLostConnection(int|string $errorCode): bool
+    {
+        return in_array((int)$errorCode, [2006, 4031], true);
     }
 
     /**

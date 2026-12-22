@@ -137,9 +137,13 @@ class DatabaseLogHandler extends AbstractProcessingHandler
      *  otherwise we can end up with a deadlock where the log handler has written things, locked the table
      *  and, we're then trying to get the same lock.
      * @param string $cutOff
+     * @return int the number of log rows deleted
+     * @throws \PDOException when a delete fails; the connection is dropped so the next use opens a new one
      */
-    public static function tidyLogs(string $cutOff): void
+    public static function tidyLogs(string $cutOff): int
     {
+        $deleted = 0;
+
         try {
             if (self::$pdo === null) {
                 self::$pdo = PdoStorageService::newConnection('log');
@@ -153,13 +157,19 @@ class DatabaseLogHandler extends AbstractProcessingHandler
 
                 // initialize number of rows deleted
                 $rowsDeleted = $statement->rowCount();
+                $deleted += $rowsDeleted;
 
                 PdoStorageService::incrementStat('log', 'delete');
 
                 // pause for a second
                 sleep(2);
             } while ($rowsDeleted > 0);
-        } catch (\PDOException) {
+        } catch (\PDOException $exception) {
+            self::$pdo = null;
+            self::$statement = null;
+            throw $exception;
         }
+
+        return $deleted;
     }
 }
