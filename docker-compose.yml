@@ -33,7 +33,7 @@ services:
     mem_limit: 1g
 
   cms-xmr:
-    image: ghcr.io/xibosignage/xibo-xmr:1.5
+    image: ghcr.io/xibosignage/xibo-xmr:1.6
     ports:
       - "${CMS_XMR_PORT:-9505}:9505"
     env_file: .env
