@@ -122,6 +122,11 @@ export default function DataTableRowActions<TData>({
                     onClick={(e) => {
                       e.stopPropagation();
                       if (action.disabled) return;
+                      // This item goes when the menu closes, so a modal the action opens returns focus to the
+                      // "More actions" button instead.
+                      if (refs.domReference.current instanceof HTMLElement) {
+                        refs.domReference.current.focus({ preventScroll: true });
+                      }
                       if (action.onClick) action.onClick(row);
                       setOpen(false);
                     }}

@@ -23,7 +23,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleX, type LucideIcon, X } from 'lucide-react';
-import { useState } from 'react';
+import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { twMerge } from 'tailwind-merge';
@@ -45,6 +45,142 @@ export interface ModalAction {
   className?: string;
   leftIcon?: LucideIcon;
   rightIcon?: LucideIcon;
+}
+
+const FOCUSABLE = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
+interface OpenModal {
+  container: HTMLElement;
+  /** Where focus goes when it closes. */
+  returnTo: HTMLElement | null;
+}
+
+/** The open modals, oldest first. Only the last is active. */
+const openModals: OpenModal[] = [];
+
+/** What the modals made inert, so closing them doesn't wake what was inert already. */
+const madeInert = new Set<HTMLElement>();
+
+/**
+ * Makes the page and every open modal but the top one inert, and wakes the rest. Run on every open and close, so
+ * modals that close out of order, or open in the same render, still leave only the top one active.
+ */
+function updateInert() {
+  const top = openModals[openModals.length - 1];
+  const root = document.getElementById('root');
+  const behind = top ? [root, ...openModals.slice(0, -1).map((modal) => modal.container)] : [];
+
+  madeInert.forEach((el) => {
+    if (!behind.includes(el)) {
+      el.removeAttribute('inert');
+      madeInert.delete(el);
+    }
+  });
+  behind.forEach((el) => {
+    if (el && !el.hasAttribute('inert')) {
+      el.setAttribute('inert', '');
+      madeInert.add(el);
+    }
+  });
+}
+
+/**
+ * Focuses the first control that takes focus, or the dialog. A match can still refuse it, e.g. an input hidden
+ * with CSS, so each is tried in turn.
+ */
+function focusFirst(dialog: HTMLElement) {
+  const candidates = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (el) => !el.closest('[hidden], [aria-hidden="true"]'),
+  );
+  for (const el of candidates) {
+    el.focus({ preventScroll: true });
+    if (document.activeElement === el) {
+      return;
+    }
+  }
+  dialog.focus({ preventScroll: true });
+}
+
+/**
+ * While the modal is open, makes the page and any other open modal inert, so Tab and screen readers stay in the
+ * top dialog, and moves focus into the dialog. On close, both are put back. Only what sits behind the modal is
+ * made inert: popups that inputs portal to the body (select lists, date pickers) stay usable from the dialog,
+ * which a native showModal() or a focus trap would block.
+ */
+function useModalFocus(
+  isOpen: boolean,
+  opener: HTMLElement | null,
+  containerRef: RefObject<HTMLDivElement | null>,
+  dialogRef: RefObject<HTMLDialogElement | null>,
+) {
+  useEffect(() => {
+    const container = containerRef.current;
+    const dialog = dialogRef.current;
+    if (!isOpen || !container || !dialog) {
+      return;
+    }
+
+    // The opener is gone when a modal closed and opened this one in the same click: focus is then back on what
+    // opened that modal, so return there instead.
+    const active = getActiveElement();
+    const modal: OpenModal = {
+      container,
+      returnTo: opener?.isConnected ? opener : active && !dialog.contains(active) ? active : null,
+    };
+
+    openModals.push(modal);
+    updateInert();
+
+    // A field with autoFocus keeps its focus.
+    if (!dialog.contains(document.activeElement)) {
+      focusFirst(dialog);
+    }
+
+    return () => {
+      // Closed under another modal (e.g. Session expired): focus stays in the one on top.
+      const wasTop = openModals[openModals.length - 1] === modal;
+      openModals.splice(openModals.indexOf(modal), 1);
+      // A modal opened from this one can't return focus here any more, so it returns where this one would. Escape
+      // closes stacked modals together, and the one below can clean up first.
+      openModals.forEach((other) => {
+        if (other.returnTo && container.contains(other.returnTo)) {
+          other.returnTo = modal.returnTo;
+        }
+      });
+      updateInert();
+      if (wasTop && modal.returnTo?.isConnected) {
+        modal.returnTo.focus({ preventScroll: true });
+      }
+    };
+  }, [isOpen, opener, containerRef, dialogRef]);
+}
+
+const getActiveElement = () =>
+  document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+/**
+ * The element that had focus when the modal opened, to return it there on close. Read while rendering the open, not
+ * in an effect: an autoFocus field in the dialog takes focus during the commit, before any effect runs.
+ */
+function useOpener(isOpen: boolean) {
+  const [opener, setOpener] = useState(() => (isOpen ? getActiveElement() : null));
+  const [wasOpen, setWasOpen] = useState(isOpen);
+
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setOpener(getActiveElement());
+    }
+  }
+
+  return opener;
 }
 
 interface ModalProps {
@@ -87,9 +223,14 @@ export default function Modal({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [autoSubmit, setAutoSubmit] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const generatedId = useId();
   useKeydown('Escape', onClose, isOpen);
+  const opener = useOpener(isOpen);
+  useModalFocus(isOpen, opener, containerRef, dialogRef);
 
-  const titleId = title ? `modal-title-${title.replace(/\s+/g, '-').toLowerCase()}` : undefined;
+  const titleId = title ? `modal-title-${generatedId}` : undefined;
 
   if (!isOpen) {
     return null;
@@ -115,6 +256,8 @@ export default function Modal({
 
   return createPortal(
     <div
+      ref={containerRef}
+      data-modal
       className={twMerge(
         'fixed inset-0 z-50 flex justify-center p-4',
         variant === 'confirmation' ? 'items-center' : 'items-start pt-[5vh]',
@@ -126,7 +269,10 @@ export default function Modal({
       />
 
       <dialog
+        ref={dialogRef}
         open
+        aria-modal="true"
+        tabIndex={-1}
         aria-label={ariaLabel}
         aria-labelledby={titleId}
         className={twMerge(
