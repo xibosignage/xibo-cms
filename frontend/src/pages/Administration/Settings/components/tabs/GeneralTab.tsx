@@ -42,20 +42,6 @@ export default function GeneralTab({
   return (
     <div className="flex flex-col gap-3">
       <SettingsSection title={t('Help & Resources')}>
-        {isVisible('HELP_BASE') && (
-          <TextInput
-            name="HELP_BASE"
-            label={t('Location of the Manual')}
-            required
-            helpText={t(
-              'The address of the user manual, which will be used as a prefix for all help links.',
-            )}
-            value={formValues.HELP_BASE ?? ''}
-            onChange={(v) => updateField('HELP_BASE', v)}
-            disabled={!isEditable('HELP_BASE')}
-          />
-        )}
-
         {isVisible('QUICK_CHART_URL') && (
           <TextInput
             name="QUICK_CHART_URL"

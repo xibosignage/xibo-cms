@@ -34,22 +34,14 @@ use Xibo\Entity\HelpLink;
  */
 class HelpService implements HelpServiceInterface
 {
-    /** @var string */
-    private string $helpBase;
+    // The old manual address, which redirects each guide's .html page to its page on the docs site.
+    private const HELP_BASE = 'https://xibosignage.com/manual/en/';
 
     private ?array $links = null;
 
-    /**
-     * @inheritdoc
-     */
-    public function __construct($helpBase)
-    {
-        $this->helpBase = $helpBase;
-    }
-
     public function getLandingPage(): string
     {
-        return $this->helpBase;
+        return self::HELP_BASE;
     }
 
     public function getLinksForPage(string $pageName): array
@@ -64,9 +56,7 @@ class HelpService implements HelpServiceInterface
     {
         // Load links from file.
         try {
-            if (file_exists(PROJECT_ROOT . '/custom/help-links.yaml')) {
-                $links = (array)Yaml::parseFile(PROJECT_ROOT . '/custom/help-links.yaml');
-            } else if (file_exists(PROJECT_ROOT . '/help-links.yaml')) {
+            if (file_exists(PROJECT_ROOT . '/help-links.yaml')) {
                 $links = (array)Yaml::parseFile(PROJECT_ROOT . '/help-links.yaml');
             } else {
                 $this->links = [];
@@ -86,7 +76,7 @@ class HelpService implements HelpServiceInterface
             foreach ($page as $link) {
                 $helpLink = new HelpLink($link);
                 if (!Str::startsWith($helpLink->url, ['http://', 'https://'])) {
-                    $helpLink->url = $this->helpBase . $helpLink->url;
+                    $helpLink->url = self::HELP_BASE . $helpLink->url;
                 }
 
                 $this->links[$pageName][] = $helpLink;

@@ -41,11 +41,11 @@ export const buildSettings = (overrides: Partial<SettingsData> = {}): SettingsDa
 
 export const mockSettings = buildSettings();
 
-// Exposes HELP_BASE with userSee:1 and userChange:1 so the input
+// Exposes QUICK_CHART_URL with userSee:1 and userChange:1 so the input
 // renders in GeneralTab — used in save tests to trigger isDirty.
 export const mockSettingsWithEditableField = buildSettings({
   settings: {
-    HELP_BASE: { value: 'https://example.com/help', userSee: 1, userChange: 1 },
+    QUICK_CHART_URL: { value: 'https://example.com/chart', userSee: 1, userChange: 1 },
   },
 });
 

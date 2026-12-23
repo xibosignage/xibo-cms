@@ -174,14 +174,8 @@ class ContainerFactory
                     $c->get('applicationScopeFactory')
                 );
             },
-            'helpService' => function (ContainerInterface $c) {
-                // Pass in the help base configuration.
-                $helpBase = $c->get('configService')->getSetting('HELP_BASE');
-                if (stripos($helpBase, 'http://') === false && stripos($helpBase, 'https://') === false) {
-                    // We need to convert the URL to a full URL
-                    $helpBase = $c->get('configService')->rootUri() . $helpBase;
-                }
-                return new HelpService($helpBase);
+            'helpService' => function () {
+                return new HelpService();
             },
             'pool' => function (ContainerInterface $c) {
                 $drivers = [];

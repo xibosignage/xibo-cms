@@ -82,7 +82,7 @@ vi.mock('@/components/ui/forms/DatePickerInput', () => ({
 // Helpers
 // =============================================================================
 
-// Navigate to the General tab (which renders the HELP_BASE field from mockSettingsWithEditableField)
+// Navigate to the General tab (which renders the QUICK_CHART_URL field from mockSettingsWithEditableField)
 const goToGeneralTab = async (user: UserEvent) => {
   await user.click(screen.getByRole('button', { name: 'General' }));
   await screen.findByRole('heading', { name: 'General' });
@@ -107,8 +107,8 @@ describe('Settings page - save', () => {
     expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
 
     await goToGeneralTab(user);
-    const helpInput = screen.getByRole('textbox', { name: /location of the manual/i });
-    await user.type(helpInput, '!');
+    const chartInput = screen.getByRole('textbox', { name: /quick chart url/i });
+    await user.type(chartInput, '!');
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
@@ -122,15 +122,15 @@ describe('Settings page - save', () => {
     await screen.findByRole('heading', { name: 'Configuration' });
 
     await goToGeneralTab(user);
-    const helpInput = screen.getByRole('textbox', { name: /location of the manual/i });
-    await user.clear(helpInput);
-    await user.type(helpInput, 'https://new-help.example.com');
+    const chartInput = screen.getByRole('textbox', { name: /quick chart url/i });
+    await user.clear(chartInput);
+    await user.type(chartInput, 'https://new-chart.example.com');
 
     await user.click(screen.getByRole('button', { name: /^save$/i }));
 
     await waitFor(() => {
       expect(updateSettings).toHaveBeenCalledWith(
-        expect.objectContaining({ HELP_BASE: 'https://new-help.example.com' }),
+        expect.objectContaining({ QUICK_CHART_URL: 'https://new-chart.example.com' }),
       );
     });
   });
@@ -142,7 +142,7 @@ describe('Settings page - save', () => {
     await screen.findByRole('heading', { name: 'Configuration' });
 
     await goToGeneralTab(user);
-    await user.type(screen.getByRole('textbox', { name: /location of the manual/i }), '!');
+    await user.type(screen.getByRole('textbox', { name: /quick chart url/i }), '!');
     await user.click(screen.getByRole('button', { name: /^save$/i }));
 
     await waitFor(() => {
@@ -157,7 +157,7 @@ describe('Settings page - save', () => {
     await screen.findByRole('heading', { name: 'Configuration' });
 
     await goToGeneralTab(user);
-    await user.type(screen.getByRole('textbox', { name: /location of the manual/i }), '!');
+    await user.type(screen.getByRole('textbox', { name: /quick chart url/i }), '!');
     await user.click(screen.getByRole('button', { name: /^save$/i }));
 
     await waitFor(() => {
@@ -177,7 +177,7 @@ describe('Settings page - save', () => {
     await screen.findByRole('heading', { name: 'Configuration' });
 
     await goToGeneralTab(user);
-    await user.type(screen.getByRole('textbox', { name: /location of the manual/i }), '!');
+    await user.type(screen.getByRole('textbox', { name: /quick chart url/i }), '!');
     await user.click(screen.getByRole('button', { name: /^save$/i }));
 
     await waitFor(() => {
@@ -194,7 +194,7 @@ describe('Settings page - save', () => {
     await screen.findByRole('heading', { name: 'Configuration' });
 
     await goToGeneralTab(user);
-    await user.type(screen.getByRole('textbox', { name: /location of the manual/i }), '!');
+    await user.type(screen.getByRole('textbox', { name: /quick chart url/i }), '!');
     await user.click(screen.getByRole('button', { name: /^save$/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Network Error');
@@ -206,12 +206,12 @@ describe('Settings page - save', () => {
     await screen.findByRole('heading', { name: 'Configuration' });
 
     await goToGeneralTab(user);
-    const helpInput = screen.getByRole('textbox', {
-      name: /location of the manual/i,
+    const chartInput = screen.getByRole('textbox', {
+      name: /quick chart url/i,
     }) as HTMLInputElement;
-    const originalValue = helpInput.value;
-    await user.clear(helpInput);
-    await user.type(helpInput, 'https://changed.example.com');
+    const originalValue = chartInput.value;
+    await user.clear(chartInput);
+    await user.type(chartInput, 'https://changed.example.com');
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /^save$/i })).toBeEnabled();
@@ -220,9 +220,7 @@ describe('Settings page - save', () => {
     await user.click(screen.getByRole('button', { name: /^cancel$/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('textbox', { name: /location of the manual/i })).toHaveValue(
-        originalValue,
-      );
+      expect(screen.getByRole('textbox', { name: /quick chart url/i })).toHaveValue(originalValue);
       expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
     });
   });
@@ -232,7 +230,7 @@ describe('Settings page - save', () => {
     mockFetchSettings(
       buildSettings({
         settings: {
-          HELP_BASE: { value: 'https://example.com/help', userSee: 1, userChange: 0 },
+          QUICK_CHART_URL: { value: 'https://example.com/chart', userSee: 1, userChange: 0 },
         },
       }),
     );
@@ -241,7 +239,7 @@ describe('Settings page - save', () => {
     await screen.findByRole('heading', { name: 'Configuration' });
     await goToGeneralTab(user);
 
-    const input = screen.getByRole('textbox', { name: /location of the manual/i });
+    const input = screen.getByRole('textbox', { name: /quick chart url/i });
     expect(input).toBeDisabled();
   });
 
@@ -249,17 +247,17 @@ describe('Settings page - save', () => {
     const user = userEvent.setup();
     const axiosError = Object.assign(new Error('Request failed with status code 400'), {
       isAxiosError: true,
-      response: { data: { message: 'Invalid value for HELP_BASE' } },
+      response: { data: { message: 'Invalid value for QUICK_CHART_URL' } },
     });
     vi.mocked(updateSettings).mockRejectedValueOnce(axiosError);
 
     renderSettingsPage();
     await screen.findByRole('heading', { name: 'Configuration' });
     await goToGeneralTab(user);
-    await user.type(screen.getByRole('textbox', { name: /location of the manual/i }), '!');
+    await user.type(screen.getByRole('textbox', { name: /quick chart url/i }), '!');
     await user.click(screen.getByRole('button', { name: /^save$/i }));
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Invalid value for HELP_BASE');
+    expect(alert).toHaveTextContent('Invalid value for QUICK_CHART_URL');
   });
 });

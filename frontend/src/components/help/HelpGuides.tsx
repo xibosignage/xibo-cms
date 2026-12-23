@@ -58,9 +58,8 @@ function GuideLink({ title, url, summary }: { title: string; url: string; summar
 export default function HelpGuides({ links, landingPage, isXiboThemed }: HelpGuidesProps) {
   const { t } = useTranslation();
 
-  const visibleLinks = links.filter((link) => link.isAllowWhiteLabel || isXiboThemed);
-
-  if (!landingPage && visibleLinks.length === 0) {
+  // The manual can't be white-labelled, so only a Xibo-branded CMS shows it.
+  if (!isXiboThemed || (!landingPage && links.length === 0)) {
     return null;
   }
 
@@ -68,7 +67,7 @@ export default function HelpGuides({ links, landingPage, isXiboThemed }: HelpGui
     <div>
       <HelpHeader title={t('Guides')} />
       <div className="py-2">
-        {visibleLinks.map((link) => (
+        {links.map((link) => (
           <GuideLink key={link.url} title={link.title} url={link.url} summary={link.summary} />
         ))}
         {landingPage && (

@@ -54,7 +54,6 @@ class Settings extends Base
         'SYSTEM_USER',
         'DEFAULT_USERGROUP',
         'SERVER_KEY',
-        'HELP_BASE',
         'DATE_FORMAT',
     ];
 
@@ -691,18 +690,6 @@ class Settings extends Base
 
             $this->handleChangedSettings(CanonicalUrl::SETTING, $canonicalUrl, $changedSettings);
             $this->getConfig()->changeSetting(CanonicalUrl::SETTING, $canonicalUrl);
-        }
-
-        if ($this->getConfig()->isSettingEditable('HELP_BASE')) {
-            $this->handleChangedSettings(
-                'HELP_BASE',
-                $sanitizedParams->getString('HELP_BASE'),
-                $changedSettings
-            );
-            $this->getConfig()->changeSetting(
-                'HELP_BASE',
-                $sanitizedParams->getString('HELP_BASE')
-            );
         }
 
         if ($this->getConfig()->isSettingEditable('QUICK_CHART_URL')) {
@@ -1401,7 +1388,6 @@ class Settings extends Base
                     'SYSTEM_USER' => __('Please select a System User.'),
                     'DEFAULT_USERGROUP' => __('Please select a Default User Group.'),
                     'SERVER_KEY' => __('Server Key cannot be set to empty.'),
-                    'HELP_BASE' => __('Help Base cannot be set to empty.'),
                     'DATE_FORMAT' => __('Date Format cannot be set to empty.'),
                 }, $setting);
             }

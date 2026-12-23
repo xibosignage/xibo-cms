@@ -25,7 +25,6 @@ export interface HelpLink {
   title: string;
   summary: string;
   url: string;
-  isAllowWhiteLabel: boolean;
 }
 
 export interface HelpPageLinks {
