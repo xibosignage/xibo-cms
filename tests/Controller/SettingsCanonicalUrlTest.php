@@ -90,6 +90,45 @@ class SettingsCanonicalUrlTest extends TestCase
         $this->update($config, $value);
     }
 
+    /** The Settings page shows this message, so it has to say what to type. */
+    public function testARefusedAddressSaysWhatToEnter(): void
+    {
+        try {
+            $this->update($this->config(), 'cms.example.com');
+            $this->fail('The address was saved.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame('Please enter a full address starting with http:// or https://', $e->getMessage());
+            $this->assertSame(
+                CanonicalUrl::SETTING,
+                json_decode((string)$e->generateHttpResponse(new PsrResponse())->getBody(), true)['property'],
+                'the answer names the field'
+            );
+        }
+    }
+
+    /** Displays move to a new address with this, so the audit log has to show who changed it, and from what. */
+    public function testAChangedAddressIsAudited(): void
+    {
+        $config = $this->config();
+        $config->method('getSetting')->willReturn('https://old.example.com');
+        $log = $this->createMock(LogServiceInterface::class);
+        $log->expects($this->once())->method('audit')->with('Settings', 0, 'Updated', [
+            CanonicalUrl::SETTING => 'https://old.example.com > https://cms.example.com',
+        ]);
+
+        $this->update($config, 'https://cms.example.com/', new EventDispatcher(), $log);
+    }
+
+    public function testTheSameAddressIsNotAudited(): void
+    {
+        $config = $this->config();
+        $config->method('getSetting')->willReturn('https://cms.example.com');
+        $log = $this->createMock(LogServiceInterface::class);
+        $log->expects($this->never())->method('audit');
+
+        $this->update($config, 'HTTPS://CMS.example.com/', new EventDispatcher(), $log);
+    }
+
     public function testLeavesALockedCanonicalUrl(): void
     {
         $config = $this->createMock(ConfigServiceInterface::class);
@@ -133,9 +172,10 @@ class SettingsCanonicalUrlTest extends TestCase
     private function update(
         ConfigServiceInterface $config,
         string $value,
-        EventDispatcher $dispatcher = new EventDispatcher()
+        EventDispatcher $dispatcher = new EventDispatcher(),
+        ?LogServiceInterface $log = null
     ): void {
-        $this->controller($config, $dispatcher)->update(
+        $this->controller($config, $dispatcher, $log)->update(
             new ServerRequest(
                 (new PsrServerRequest('PUT', '/admin'))->withParsedBody([CanonicalUrl::SETTING => $value])
             ),
@@ -143,8 +183,11 @@ class SettingsCanonicalUrlTest extends TestCase
         );
     }
 
-    private function controller(ConfigServiceInterface $config, EventDispatcher $dispatcher): Settings
-    {
+    private function controller(
+        ConfigServiceInterface $config,
+        EventDispatcher $dispatcher,
+        ?LogServiceInterface $log = null
+    ): Settings {
         $user = $this->createMock(User::class);
         $user->method('isSuperAdmin')->willReturn(true);
 
@@ -152,7 +195,7 @@ class SettingsCanonicalUrlTest extends TestCase
         $base->method('getUser')->willReturn($user);
         $base->method('getConfig')->willReturn($config);
         $base->method('getSanitizer')->willReturn(new SanitizerService());
-        $base->method('getLogger')->willReturn($this->createMock(LogServiceInterface::class));
+        $base->method('getLogger')->willReturn($log ?? $this->createMock(LogServiceInterface::class));
         $base->method('getDispatcher')->willReturn($dispatcher);
 
         $controller = new Settings(

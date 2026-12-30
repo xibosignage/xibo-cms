@@ -508,6 +508,27 @@ describe('Add Display wizard', () => {
       expect(fetchConnectCode).toHaveBeenCalledWith();
     });
 
+    // The address can be changed in Settings while the page stays open.
+    test('going back and in again shows the CMS URL as it is now', async () => {
+      const user = userEvent.setup();
+      waitingForPlayer();
+      renderModal();
+
+      await user.click(await screen.findByRole('button', { name: /manually configure/i }));
+      await screen.findByText('https://cms.example.com');
+
+      vi.mocked(fetchConnectDetails).mockResolvedValue({
+        cmsAddress: 'http://192.168.1.10:8080/cms',
+        cmsKey: 'SERVERKEY',
+      });
+      await user.click(screen.getByRole('button', { name: 'Back' }));
+      await user.click(await screen.findByRole('button', { name: 'Go back anyway' }));
+      await user.click(await screen.findByRole('button', { name: /manually configure/i }));
+
+      expect(await screen.findByText('http://192.168.1.10:8080/cms')).toBeInTheDocument();
+      expect(screen.queryByText('https://cms.example.com')).not.toBeInTheDocument();
+    });
+
     test('closing before the Player connects asks first, and Close leaves the code live', async () => {
       const user = userEvent.setup();
       waitingForPlayer();

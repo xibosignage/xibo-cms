@@ -28,6 +28,7 @@ import {
   assignDisplayGroups,
   assignLayouts,
   assignMedia,
+  fetchConnectDetails,
   fetchDisplays,
   fetchDisplaysMap,
   setBandwidthLimitMultiple,
@@ -180,6 +181,20 @@ describe('addDisplayViaCode', () => {
     await addDisplayViaCode({ userCode: 'ABC123', authorised: false });
 
     expect(lastRequest().body.get('authorised')).toBe('0');
+  });
+});
+
+describe('fetchConnectDetails', () => {
+  // The browser may have the CMS open on an address displays can't use, so the CMS says which one to give them.
+  test('returns the address and key the CMS gives displays', async () => {
+    const details = { cmsAddress: 'https://cms.example.com/cms', cmsKey: 'SERVERKEY' };
+    respondWith({ data: details });
+
+    expect(await fetchConnectDetails()).toEqual(details);
+
+    const { method, path } = lastRequest();
+    expect(method).toBe('GET');
+    expect(path).toBe('/json/display/connect/details');
   });
 });
 
