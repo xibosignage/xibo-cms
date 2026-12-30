@@ -167,4 +167,27 @@ describe('Settings page - tabs', () => {
       expect(await screen.findByText(help)).toBeInTheDocument();
     },
   );
+
+  // The old row stays in the database after the setting was removed (#2431).
+  test('the General tab has no "Location of the Manual", even when the CMS still has the old setting', async () => {
+    const user = userEvent.setup();
+    const editable = { userSee: 1, userChange: 1 };
+    mockFetchSettings(
+      buildSettings({
+        settings: {
+          HELP_BASE: { value: 'https://example.com/manual/', ...editable },
+          QUICK_CHART_URL: { value: 'https://example.com/chart', ...editable },
+        },
+      }),
+    );
+    renderSettingsPage();
+
+    await user.click(await screen.findByRole('button', { name: 'General' }));
+
+    await screen.findByDisplayValue('https://example.com/chart');
+    expect(
+      screen.queryByRole('textbox', { name: /Location of the Manual/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('https://example.com/manual/')).not.toBeInTheDocument();
+  });
 });
