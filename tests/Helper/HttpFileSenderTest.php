@@ -191,7 +191,17 @@ class HttpFileSenderTest extends TestCase
     public function testAStoredFileIsStreamedToEveryPlayer()
     {
         // A link handed out before the file was copied to storage, or before the switch.
-        $players = [['android', 400], ['windows', 400], ['linux', 109], ['linux', 400], ['chromeOS', 1]];
+        $players = [
+            ['android', 400],
+            ['windows', 400],
+            ['linux', 109],
+            ['linux', 400],
+            ['chromeOS', 1],
+            ['sssp', 419],
+            ['sssp', 420],
+            ['lg', 419],
+            ['lg', 420],
+        ];
         foreach ($players as [$type, $code]) {
             $this->output = new RecordingOutput();
 
@@ -200,7 +210,7 @@ class HttpFileSenderTest extends TestCase
             $this->assertSame(200, $this->output->status, $type . ' ' . $code);
             $this->assertSame('abc', $this->output->body, $type . ' ' . $code);
         }
-        $this->assertCount(5, $this->bandwidth);
+        $this->assertCount(count($players), $this->bandwidth);
     }
 
     public function testARangeOfAStoredFileIsReadAndCountedAlone()

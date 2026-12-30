@@ -115,15 +115,50 @@ class PwaPlayerLinksTest extends TestCase
         }
     }
 
-    public function testOtherPlayersKeepTheFileName()
+    /**
+     * @dataProvider otherPlayerProvider
+     */
+    public function testOtherPlayersKeepTheFileName(string $clientType)
     {
         $data = (new WidgetDataProviderCache(new Pool(new Ephemeral())))->decorateForPlayer(
             $this->playerFileLink(),
-            $this->display('android'),
+            $this->display($clientType),
             [['image' => '[[mediaId=5]]']],
             [5 => '5.jpg'],
         );
 
         $this->assertSame('5.jpg', $data[0]['image']);
+    }
+
+    /**
+     * @dataProvider otherPlayerProvider
+     */
+    public function testOtherPlayersKeepTheFileNamesInWidgetHtml(string $clientType)
+    {
+        $renderer = new WidgetHtmlRenderer(
+            $this->registry,
+            $this->createMock(StorageServiceInterface::class),
+            new Pool(new Ephemeral()),
+            $this->createMock(Twig::class),
+            $this->config,
+            $this->createMock(ModuleFactory::class)
+        );
+
+        $output = $renderer->decorateForPlayer(
+            $this->playerFileLink(),
+            $this->display($clientType),
+            '<script src="[[PlayerBundle]]"></script><link href="[[FontBundle]]"><img src="[[mediaId=5]]">',
+            [5 => '5.jpg'],
+        );
+
+        $this->assertSame(
+            '<script src="bundle.min.js"></script><link href="fonts.css"><img src="5.jpg">',
+            $output
+        );
+    }
+
+    public static function otherPlayerProvider(): array
+    {
+        return ['Android' => ['android'], 'Tizen' => ['sssp'], 'webOS' => ['lg']];
     }
 }
