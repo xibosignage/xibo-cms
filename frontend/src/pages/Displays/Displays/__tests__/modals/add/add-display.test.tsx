@@ -151,6 +151,21 @@ describe('Add Display wizard', () => {
     expect(screen.queryByText(/licences? (available|in use)/)).not.toBeInTheDocument();
   });
 
+  test('when the licence count cannot be read, no count shows and Authorise stays available', async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchLicenceUsage).mockRejectedValue(new Error('network'));
+    renderModal();
+    await chooseActivationCode(user);
+
+    const authorise = await screen.findByRole('switch', { name: 'Authorise automatically' });
+    await waitFor(() =>
+      expect(screen.queryByText('Loading licence information...')).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/licences? (available|in use)/)).not.toBeInTheDocument();
+    expect(authorise).toBeEnabled();
+    expect(authorise).toHaveAttribute('aria-checked', 'true');
+  });
+
   // Authorising with every licence in use fails the whole save, so it isn't offered.
   test('with every licence in use, Authorise is switched off and disabled', async () => {
     const user = userEvent.setup();

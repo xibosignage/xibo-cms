@@ -218,21 +218,94 @@ describe('useDisplaysActions - confirmBulkAuthorise', () => {
     expect(mockCloseModal).toHaveBeenCalled();
   });
 
-  it('shows the CMS message when the selection does not fit the free licences', async () => {
-    const message =
-      'Only 1 more Displays can be authorised (9 of 10 licences in use). 2 were selected.';
-    vi.mocked(toggleDisplaysAuthorised).mockRejectedValue({
+  it.each([
+    'Only 1 more Displays can be authorised (9 of 10 licences in use). 2 were selected.',
+    'Every display licence is in use (10 of 10). No more Displays can be authorised.',
+  ])(
+    'shows the CMS message when the selection does not fit the free licences: %s',
+    async (message) => {
+      vi.mocked(toggleDisplaysAuthorised).mockRejectedValue({
+        isAxiosError: true,
+        response: { status: 422, data: { message } },
+      });
+      const { result } = renderActions();
+
+      await act(async () => {
+        await result.current.confirmBulkAuthorise(items);
+      });
+
+      expect(result.current.actionError).toBe(message);
+      expect(mockNotifySuccess).not.toHaveBeenCalled();
+      expect(mockCloseModal).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe('useDisplaysActions - confirmAuthorise', () => {
+  const mockT = ((str: string) => str) as unknown as TFunction;
+  const mockHandleRefresh = vi.fn();
+  const mockCloseModal = vi.fn();
+  const display = buildDisplay({ displayId: 7, licensed: 0 });
+  const message = 'Displays are disabled on this subscription.';
+
+  const renderActions = () =>
+    renderHook(
+      () =>
+        useDisplaysActions({
+          t: mockT,
+          handleRefresh: mockHandleRefresh,
+          closeModal: mockCloseModal,
+          setRowSelection: vi.fn(),
+          showThumbnailColumn: false,
+          revealThumbnailColumns: vi.fn(),
+        }),
+      { wrapper: ({ children }) => <MemoryRouter>{children}</MemoryRouter> },
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('shows the CMS refusal in the modal and keeps it open', async () => {
+    vi.mocked(toggleDisplayAuthorised).mockRejectedValue({
       isAxiosError: true,
       response: { status: 422, data: { message } },
     });
     const { result } = renderActions();
 
     await act(async () => {
-      await result.current.confirmBulkAuthorise(items);
+      await result.current.confirmAuthorise(display);
     });
 
+    expect(toggleDisplayAuthorised).toHaveBeenCalledWith(7);
     expect(result.current.actionError).toBe(message);
-    expect(mockNotifySuccess).not.toHaveBeenCalled();
     expect(mockCloseModal).not.toHaveBeenCalled();
+    expect(mockHandleRefresh).not.toHaveBeenCalled();
+  });
+
+  it('on auto-submit the refusal is a toast', async () => {
+    vi.mocked(toggleDisplayAuthorised).mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 422, data: { message } },
+    });
+    const { result } = renderActions();
+
+    await act(async () => {
+      await result.current.confirmAuthorise(display, { notifyOnError: true });
+    });
+
+    expect(mockNotifyError).toHaveBeenCalledWith(message);
+    expect(result.current.actionError).toBeNull();
+  });
+
+  it('falls back to a generic message without a server message', async () => {
+    vi.mocked(toggleDisplayAuthorised).mockRejectedValue(new Error('network'));
+    const { result } = renderActions();
+
+    await act(async () => {
+      await result.current.confirmAuthorise(display);
+    });
+
+    expect(result.current.actionError).toBe('Failed to toggle authorisation.');
   });
 });

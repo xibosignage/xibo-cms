@@ -180,6 +180,45 @@ class DisplaySlotTest extends TestCase
         $this->assertTrue($display->isDisplaySlotAvailable());
     }
 
+    public function testAFullLimitRefusesEveryPlayerTypeBeforeTheLicensingServerIsAsked(): void
+    {
+        foreach (['chromeOS', 'windows', 'linux', 'android', 'lg', 'sssp'] as $clientType) {
+            $this->setUp();
+            $this->limit(10);
+            $this->store->method('lockUntilCommit')->willReturn(true);
+            $this->store->method('select')->willReturn([['CountLicensed' => 10]]);
+            $asked = false;
+            $this->dispatcher->addListener(DisplayAuthoriseEvent::$NAME, function () use (&$asked) {
+                $asked = true;
+            });
+            $display = $this->authorising();
+            $display->clientType = $clientType;
+
+            try {
+                $display->save(['validate' => false]);
+                $this->fail($clientType . ' was authorised');
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame('Every display licence is in use (10).', $e->getMessage(), $clientType);
+            }
+            $this->assertFalse($asked, $clientType);
+        }
+    }
+
+    public function testTheCountIncludesEveryPlayerType(): void
+    {
+        $this->limit(10);
+        $this->store->method('lockUntilCommit')->willReturn(true);
+        $sql = '';
+        $this->store->method('select')->willReturnCallback(function (string $query) use (&$sql) {
+            $sql = $query;
+            return [['CountLicensed' => 0]];
+        });
+
+        $this->assertTrue($this->authorising()->isDisplaySlotAvailable());
+        $this->assertStringContainsString('licensed = 1', $sql);
+        $this->assertStringNotContainsString('client_type', $sql);
+    }
+
     private function limit(int $limit, ?int $used = null): void
     {
         $this->dispatcher->addListener(

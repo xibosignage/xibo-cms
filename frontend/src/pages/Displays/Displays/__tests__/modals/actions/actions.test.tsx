@@ -199,6 +199,19 @@ describe('DisplayModals — inline action modals', () => {
     expect(screen.getByRole('button', { name: /yes, authorise/i })).toBeEnabled();
   });
 
+  test('unauthorise at the cap does not read the licence count and stays enabled', async () => {
+    vi.mocked(fetchLicenceUsage).mockResolvedValue({
+      maxLicensed: 3,
+      currentlyLicensed: 3,
+      available: 0,
+    });
+    renderModals({ activeModal: 'authorise', actionDisplay: buildDisplay({ licensed: 1 }) });
+
+    expect(await screen.findByRole('button', { name: /yes, unauthorise/i })).toBeEnabled();
+    expect(fetchLicenceUsage).not.toHaveBeenCalled();
+    expect(screen.queryByText(/every display licence is in use/i)).not.toBeInTheDocument();
+  });
+
   // ---------------------------------------------------------------------------
   // Authorise modal — unlicensed display shows "Authorise Display"
   // ---------------------------------------------------------------------------

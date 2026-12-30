@@ -125,6 +125,18 @@ class DisplayToggleAuthoriseMultipleTest extends TestCase
         $this->toggle([1, 2]);
     }
 
+    public function testALimitOfZeroRefusesAnyAuthorisation(): void
+    {
+        $this->limit(0, 0);
+        $this->display(1, 0, saved: 0);
+        $this->display(2, 0, saved: 0);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Every display licence is in use (0 of 0). No more Displays can be authorised.');
+
+        $this->toggle([1, 2]);
+    }
+
     public function testOnlyUnauthorisingIsNotCountedAgainstTheLimit(): void
     {
         $this->limit(3, 5);
